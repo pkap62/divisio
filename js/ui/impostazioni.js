@@ -3,7 +3,7 @@
 import { creaBackup, leggiBackup, datiPerRipristino } from "../dominio/backup.js";
 import { scritturaApertura, CONTO_PATRIMONIO } from "../dominio/scritture.js";
 import { parseEuro, formatDecimale } from "../dominio/importi.js";
-import { GRUPPI, isCassaBanca, casseInOrdine, prossimoCodiceCassa, crescInDare, tipoDi, nuovoCodiceSottoconto, voce, gruppo, contiUsati } from "../dominio/piano.js";
+import { GRUPPI, VOCI, isCassaBanca, casseInOrdine, prossimoCodiceCassa, crescInDare, tipoDi, nuovoCodiceSottoconto, voce, gruppo, contiUsati } from "../dominio/piano.js";
 import { causaliPer, libera } from "../dominio/causali.js";
 import { esc, eur, oggiISO, scarica, toast, locale, opzioniConti, $ } from "./util.js";
 import { vistaCard as cardCondivisione, azioni as azioniCondivisione, condivisioneImpostata } from "./condivisione.js";
@@ -14,6 +14,7 @@ import { VERSIONE } from "../versione.js";
 import { stessaBanca, unisciBanche } from "../dominio/unisciBanche.js";
 import { ripartiDaZero, GRUPPI_IMPOSTAZIONI } from "../dominio/azzera.js";
 import { tornaDaPagare } from "../dominio/scadenzario.js";
+import { percentualeContributo } from "../dominio/rendiconto.js";
 
 // Cestino rosso per eliminare un sottoconto (disegnato qui, senza file in più)
 const ICONA_CESTINO = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -215,19 +216,31 @@ function cardTeatro(arch) {
         <li>A <b>fine anno</b>, nella pagina Rendiconto, si scrivono ricavi e costi della gestione: <b>solo la differenza</b>
           entra fra le entrate della parrocchia, nella voce scelta qui sotto.</li>
       </ol>
-      <p class="hint">Lo stesso conto e la stessa voce devono esserci anche in UNIO: li crei prima in UNIO e poi qui, con lo stesso codice.
-        Quale voce usare lo dice l'Economato (per il teatro, a Firenze: E01-05-02 «Ricavi gestione attività teatrale»).</p>
+      <p class="hint">Quale voce di entrata usare per la differenza lo dice l'Economato. Se nel piano dei conti non c'è,
+        la può creare qui, con «Crea una voce nuova». Lo stesso conto e la stessa voce devono esserci anche in UNIO, con lo stesso codice:
+        se in UNIO li ha già creati con un numero diverso, li aggiunga qui in «Piano dei conti» con quel numero e poi li scelga.</p>
       ${gs.map((g, i) => `<div class="voce-carico">
         <div class="griglia g2">
           <div><label class="campo" for="g-nome-${i}">Nome della gestione</label>
             <input id="g-nome-${i}" type="text" value="${esc(g.nome)}" data-cambia="gestioneNome" data-i="${i}"></div>
           <div><label class="campo">Conto della gestione</label>
             <div>${esc(arch.nomeConto(g.conto))} <span class="codice">${esc(g.conto)}</span></div></div>
-          <div><label class="campo">Voce di entrata per la differenza di fine anno</label>${voceEntrata(g, i)}</div>
+          <div><label class="campo">Voce di entrata per la differenza di fine anno</label>${voceEntrata(g, i)}
+            ${g.voce ? `<div class="hint">${spiegaContributo(g.voce)}</div>` : ""}</div>
           <div><label class="campo" for="g-parole-${i}">Parole che la indicano nelle fatture (facoltativo)</label>
             <input id="g-parole-${i}" type="text" value="${esc(g.parole.join(", "))}" placeholder="es. Sala della Comunità, teatro" data-cambia="gestioneParole" data-i="${i}"></div>
         </div>
         ${g.voce ? "" : `<div class="avviso piccola">Manca la voce di entrata: senza, a fine anno la differenza non si può registrare.</div>`}
+        <details ${g.voce ? "" : "open"}><summary>Crea una voce nuova</summary>
+          <div class="griglia g2">
+            <div><label class="campo" for="gv-voce-${i}">Dentro la voce del Rendiconto</label>
+              <select id="gv-voce-${i}"><option value="">— scelga —</option>${vociEntrata()}</select></div>
+            <div><label class="campo" for="gv-nome-${i}">Nome della voce nuova</label>
+              <input id="gv-nome-${i}" type="text" value="${esc(`Ricavi gestione ${g.nome.toLowerCase()}`)}"></div>
+          </div>
+          <p class="hint">Divisio le dà il primo numero libero dentro la voce scelta e la sceglie per questa gestione.</p>
+          <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="creaVoceGestione" data-i="${i}">Crea la voce</button></div>
+        </details>
         <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="togliGestione" data-i="${i}">Togli dall'elenco</button></div>
       </div>`).join("") || `<p class="hint">Nessuna gestione: ne aggiunga una qui sotto.</p>`}
       <h4>Aggiungi una gestione</h4>
@@ -240,6 +253,17 @@ function cardTeatro(arch) {
       <p class="hint">Il conto nuovo prende il primo numero libero: se in UNIO ha un numero diverso, scelga quello di UNIO dopo averlo aggiunto in Piano dei conti.</p>
       <div class="riga-bottoni stretta"><button class="btn piccolo" data-azione="aggiungiGestione">Aggiungi la gestione</button></div>` : ""}
   </div>`;
+}
+
+/** Le voci del Rendiconto di tipo Entrate, con la percentuale del contributo diocesano. */
+const vociEntrata = () => VOCI.filter((v) => v.tipo === "E").map((v) => {
+  const p = percentualeContributo(v.codice);
+  return `<option value="${v.codice}">${v.codice} ${esc(v.nome)} — ${p ? `entra nel ${p}%` : "fuori dal contributo"}</option>`;
+}).join("");
+/** Frase sul contributo diocesano per un sottoconto di entrata. */
+function spiegaContributo(codice) {
+  const p = percentualeContributo(codice);
+  return p ? `Questa voce entra nel calcolo del ${p}% per il Fondo Comune Diocesano.` : "Questa voce non entra nel calcolo del contributo diocesano.";
 }
 
 /** Salva l'elenco delle gestioni a parte. */
@@ -467,6 +491,22 @@ export const azioni = {
     } else if (conti.get(conto)?.attivo === false) await ctx.arch.salvaConto({ codice: conto, attivo: true });
     await salvaGestioni(ctx, [...gestioni(ctx.arch), { conto, nome, voce: "", parole: [] }], `Gestione a parte «${nome}» aggiunta`);
     toast(`Aggiunta la ${nomeGestione({ nome })} ✓ Scelga la voce di entrata per la differenza.`);
+    ctx.aggiorna();
+  },
+  async creaVoceGestione(el, ev, ctx) {
+    const i = Number(el.dataset.i);
+    const g = gestioni(ctx.arch)[i];
+    const dentro = $(`#gv-voce-${i}`)?.value;
+    const nome = $(`#gv-nome-${i}`)?.value.trim();
+    if (!g) return;
+    if (!dentro) { toast("Scelga dentro quale voce del Rendiconto crearla"); return; }
+    if (!nome) { toast("Scriva il nome della voce nuova"); return; }
+    const codice = nuovoCodiceSottoconto(dentro, ctx.arch.conti.keys());
+    if (!codice) { toast("Questa voce ha già 99 sottoconti"); return; }
+    if (!confirm(`Creare la voce «${nome}» con il codice ${codice}?\n\n${spiegaContributo(codice)}\nRicordi di crearla anche in UNIO, con lo stesso codice.`)) return;
+    await ctx.arch.salvaConto({ codice, nome, attivo: true });
+    await cambiaGestione(ctx, el, { voce: codice });
+    toast(`Voce ${codice} creata e scelta per la ${nomeGestione(g)} ✓`);
     ctx.aggiorna();
   },
   async togliGestione(el, ev, ctx) {

@@ -1,7 +1,7 @@
 // Rendiconto su un anno INVENTATO, con tutti i risultati calcolati a mano (vedi commenti).
 import { test, uguale, vero, contiene } from "./mini.js";
 import { scritturaSemplice, scritturaApertura } from "../js/dominio/scritture.js";
-import { calcolaRendiconto, totaliPrevisione, previsioneDaConsuntivo, statoInvio, PROMEMORIA_INVIO } from "../js/dominio/rendiconto.js";
+import { calcolaRendiconto, percentualeContributo, totaliPrevisione, previsioneDaConsuntivo, statoInvio, PROMEMORIA_INVIO } from "../js/dominio/rendiconto.js";
 import { saldiCSV, leggiSaldiUNIO, confronta, VOCI_UNIO } from "../js/dominio/unio.js";
 import { sottocontiIniziali } from "../js/dominio/piano.js";
 
@@ -145,4 +145,15 @@ test("promemoria per l'invio del Rendiconto", () => {
   const s = statoInvio({ spunte: tutte, inviato: "2027-03-10" });
   vero(s.completo);
   uguale(s.inviato, "2027-03-10");
+});
+
+test("percentuale del contributo diocesano per ogni voce di entrata (anche per le voci create da una parrocchia)", () => {
+  uguale(percentualeContributo("E01-05"), 3);
+  uguale(percentualeContributo("E01-05-07"), 3, "un sottoconto nuovo nelle Entrate ordinarie entra nel 3%");
+  uguale(percentualeContributo("E03-01-01"), 3);
+  uguale(percentualeContributo("E04-02"), 3);
+  uguale(percentualeContributo("E02-03-02"), 10);
+  uguale(percentualeContributo("E03-02"), 10);
+  uguale(percentualeContributo("E02-01"), 0);
+  uguale(percentualeContributo("E04-03-01"), 0);
 });

@@ -7,11 +7,16 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 > L'autore non si assume responsabilità per eventuali errori.
 
 ## Novità
+
+**0.16.1 – Voce della differenza creata da ogni parrocchia**
+- Impostazioni → Gestioni a parte → «Crea una voce nuova»: sottoconto di entrata nel primo numero libero della voce del Rendiconto scelta, subito scelto per la gestione.
+  Accanto a ogni voce: entra nel 3%, nel 10% o fuori dal contributo (`percentualeContributo` in `js/dominio/rendiconto.js`, usata anche dal calcolo del contributo).
+- Nessun codice di una parrocchia nei testi: la voce la indica l'Economato e la crea ogni parrocchia (in UNIO e in Divisio con lo stesso codice).
 **0.16.0 – Gestioni a parte (teatro, campi scuola…)**
 - Impostazioni → «Gestioni a parte» (facoltativa, spenta per tutti; nome interno dell'interruttore resta `teatro`): elenco di gestioni nell'impostazione `gestioni`
   = `[{conto, nome, voce, parole}]` (`js/dominio/gestioni.js`). Chi aveva già acceso il teatro ritrova «Teatro» (P02-05-04) con la voce di entrata che ha «teatr» nel nome.
 - Regola dell'Economato (Firenze, teatro): spese e incassi della gestione vanno nel suo conto (né entrate né uscite); a fine anno solo la differenza ricavi − costi
-  entra nella voce scelta (per il teatro E01-05-02 «Ricavi gestione attività teatrale», dentro il 3%). Rendiconto → «Gestioni a parte: fine anno»
+  entra nella voce scelta (creata da ogni parrocchia: in Impostazioni «Crea una voce nuova», primo numero libero nella voce del Rendiconto scelta; Divisio dice se entra nel 3% o nel 10%). Rendiconto → «Gestioni a parte: fine anno»
   (movimento `chiusura-<conto>-<anno>`, Dare conto gestione / Avere voce). In perdita Divisio non registra nulla (in attesa dell'Economato).
 - Fatture e Banca: scelte «Della parrocchia» / «Della gestione …» / «Al 50% con la gestione …» per ogni gestione (`quotaTeatro` + `gestione`);
   la parte della gestione si registra nel suo conto (prima della 0.16 non si registrava e il saldo della banca non tornava). Le rate pagate fra 0.8 e 0.15 restano com'erano.

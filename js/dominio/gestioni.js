@@ -4,7 +4,7 @@
 // - costi e ricavi della gestione NON sono entrate e uscite della parrocchia: durante l'anno si registrano
 //   nel conto della gestione (un sottoconto del passivo, per esempio P02-05-04 «Gestione teatro»);
 // - a fine anno solo la DIFFERENZA ricavi − costi entra fra le entrate della parrocchia, nella voce scelta
-//   per quella gestione (per il teatro di Firenze E01-05-02 «Ricavi gestione attività teatrale», che entra nel 3%).
+//   per quella gestione: la crea ogni parrocchia, dove dice l'Economato (in Impostazioni, «Crea una voce nuova»).
 // - Se la gestione è in perdita, per ora Divisio non registra nulla: come si fa lo deve dire l'Economato.
 //
 // Impostazioni: "teatro" = {attivo, parole} (interruttore generale, nome storico) e

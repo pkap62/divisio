@@ -6,6 +6,17 @@ import { VOCI, GRUPPI, voceDi, tipoDi } from "./piano.js";
 import { totaliPerConto, saldo, movimentiAnno } from "./saldi.js";
 
 /**
+ * Percentuale del contributo al Fondo Comune Diocesano per una voce di entrata (es. "E01-05"):
+ * 3 per E01 (tutte), E03-01, E04-01, E04-02; 10 per E02-03 ed E03-02; 0 per le altre.
+ */
+export function percentualeContributo(codiceVoce) {
+  const v = String(codiceVoce).slice(0, 6);
+  if (v.startsWith("E01-") || ["E03-01", "E04-01", "E04-02"].includes(v)) return 3;
+  if (["E02-03", "E03-02"].includes(v)) return 10;
+  return 0;
+}
+
+/**
  * @param movimenti tutti i movimenti (validi)
  * @param anno      anno del Rendiconto
  * @param conti     (facoltativo) Map dei sottoconti, per elencare anche le collette senza movimenti
@@ -48,9 +59,9 @@ export function calcolaRendiconto(movimenti, anno, { conti } = {}) {
   const totaleCollette = { C1: somma("C1"), C2: somma("C2"), C3: somma("C3"), daVersare: somma("daVersare") };
 
   // contributo diocesano
-  const v = (codice) => voci.get(codice);
-  const base3 = gruppi.get("E01") + v("E03-01") + v("E04-01") + v("E04-02");
-  const base10 = v("E02-03") + v("E03-02");
+  const base = (perc) => VOCI.filter((x) => percentualeContributo(x.codice) === perc).reduce((s, x) => s + voci.get(x.codice), 0);
+  const base3 = base(3);
+  const base10 = base(10);
   const contributo3 = Math.round((base3 * 3) / 100);
   const contributo10 = Math.round((base10 * 10) / 100);
 

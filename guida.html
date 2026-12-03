@@ -95,6 +95,8 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 <div class="box attenzione"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
 
+<div class="box nota novita"><b>Novità della versione 0.16.1:</b> per ogni gestione a parte si può <b>creare la voce di entrata</b> della differenza di fine anno
+direttamente in Impostazioni → Gestioni a parte → <b>Crea una voce nuova</b>; Divisio dice se la voce entra nel 3%, nel 10% o in nessuno dei due (capitolo 10).</div>
 <div class="box nota novita"><b>Novità della versione 0.16:</b> le <b>gestioni a parte</b> (teatro, campi scuola, cinema…), facoltative:
 spese e incassi della gestione stanno nel suo conto e non sono entrate né uscite della parrocchia; a fine anno solo la differenza fra ricavi e costi
 entra fra le entrate (capitolo 10, «Gestioni a parte», e capitolo 13). Le fatture di una gestione e la sua metà di quelle al 50% ora si registrano nel conto della gestione:
@@ -424,14 +426,19 @@ Da quel momento, sotto ogni fattura «Saldata» compare <span class="bottone">Re
   <li>spese e incassi della gestione <b>non sono uscite né entrate della parrocchia</b>, anche se passano dalla cassa o dalla banca della parrocchia:
     vanno nel <b>conto della gestione</b> (per il teatro «Gestione teatro», P02-05-04, fra i Debiti diversi);</li>
   <li>a <b>fine anno</b> solo la <b>differenza fra ricavi e costi</b> entra fra le entrate della parrocchia, nella voce scelta per quella gestione
-    (per il teatro, a Firenze: <b>E01-05-02 «Ricavi gestione attività teatrale»</b>, che entra nel calcolo del 3%). Vedi il capitolo 13.</li>
+    (quale voce lo dice l'Economato; se la voce è fra le Entrate ordinarie, la differenza entra nel calcolo del 3%). Vedi il capitolo 13.</li>
 </ul>
 <ol>
-  <li>Prima <b>in UNIO</b>: crei il conto della gestione (se non c'è) e la voce di entrata per la differenza. Quale voce usare lo dice l'Economato.</li>
+  <li>Chieda all'Economato in quale voce di entrata va la differenza di fine anno. Di solito nel piano dei conti non c'è ancora una voce apposta:
+    va creata, <b>in UNIO e in Divisio con lo stesso codice</b>.</li>
   <li>Poi <b>in Divisio</b> → Impostazioni → <b>Gestioni a parte</b>: spunti <b>Ci sono gestioni a parte</b>, scriva il nome (es. «Campi scuola»)
     e scelga il conto: quello che c'è già oppure un conto nuovo «Gestione …». Controlli che il codice sia lo stesso di UNIO.</li>
-  <li>Per ogni gestione scelga la <b>voce di entrata per la differenza di fine anno</b> e, se vuole, le parole che la indicano nelle fatture
-    (es. «Sala della Comunità»): Divisio propone la gestione e chiede conferma.</li>
+  <li>Per ogni gestione scelga la <b>voce di entrata per la differenza di fine anno</b>. Se non c'è, apra <b>Crea una voce nuova</b>:
+    scelga dentro quale voce del Rendiconto crearla (accanto a ognuna Divisio scrive se entra nel 3%, nel 10% o in nessuno dei due),
+    controlli il nome (es. «Ricavi gestione campi scuola») e clicchi <span class="bottone">Crea la voce</span>. Divisio le dà il primo numero libero:
+    crei poi la stessa voce in UNIO, con lo stesso codice. Se in UNIO l'ha già creata con un altro numero, la aggiunga invece in Divisio da
+    Impostazioni → Piano dei conti → <b>+ Sottoconto</b> con quel numero.</li>
+  <li>Se vuole, scriva le parole che indicano la gestione nelle fatture (es. «Sala della Comunità»): Divisio propone la gestione e chiede conferma.</li>
 </ol>
 <p>Da quel momento, per ogni fattura (e per ogni movimento della banca) Divisio chiede di chi è:</p>
 <ul>
