@@ -95,6 +95,10 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 <div class="box attenzione"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
 
+<div class="box nota novita"><b>Novità della versione 0.16:</b> le <b>gestioni a parte</b> (teatro, campi scuola, cinema…), facoltative:
+spese e incassi della gestione stanno nel suo conto e non sono entrate né uscite della parrocchia; a fine anno solo la differenza fra ricavi e costi
+entra fra le entrate (capitolo 10, «Gestioni a parte», e capitolo 13). Le fatture di una gestione e la sua metà di quelle al 50% ora si registrano nel conto della gestione:
+così il saldo della banca in Divisio torna con quello vero.</div>
 <div class="box nota novita"><b>Novità della versione 0.15:</b> la pagina <b>Fatture</b> si chiama ora <b>Scadenzario</b> (capitolo 10) ed è prima di tutto un promemoria:
 ogni fattura ha un pulsante <b>«Da saldare»</b> blu, arancione o rosso secondo la scadenza, che con un clic diventa verde <b>«Saldata»</b>.
 Registrare le fatture in contabilità è ora <b>facoltativo</b>: si accende in Impostazioni → «Scadenzario: registrare le fatture in contabilità».</div>
@@ -310,7 +314,7 @@ Se qualcosa non va, <span class="bottone">Togli i movimenti caricati da UNIO</sp
     Se si sceglie prima la voce, Divisio propone la causale. Se voce e causale non vanno d'accordo, Divisio avvisa (in UNIO non si potrebbe registrare così).
     In <b>Sposta soldi</b>: dalla banca alla cassa è «PRE · Prelevamento in banca», dalla cassa alla banca «VER · Versamento in banca».
     L'elenco completo, con le voci di ogni causale, è in Impostazioni → <b>Vedi le causali e le loro voci</b>; le causali non si cambiano (in UNIO le decide la Diocesi).
-    Le causali del teatro (ETE, UTE) compaiono se è accesa la funzione «Fatture del teatro o di altre gestioni»; in Divisio hanno anche la cassa e le banche.
+    Le causali del teatro (ETE, UTE) compaiono se sono accese le «Gestioni a parte»; in Divisio hanno anche la cassa e le banche.
     I tre testi di UNIO in Divisio: causale → <b>Causale</b>; commento («Descrizione») → <b>Che cos'è?</b>; commento di riga («Descrizione dettaglio») → <b>Dettaglio</b> di ogni riga.</td></tr>
   <tr><td>un'<b>uscita</b> (bollette, acquisti, rimborsi…)</td><td><span class="bottone">− Uscita</span>, come sopra.</td></tr>
   <tr><td>contanti versati in banca</td><td><span class="bottone">⇄ Sposta soldi</span>: da dove escono e dove arrivano.</td></tr>
@@ -413,15 +417,32 @@ Da quel momento, sotto ogni fattura «Saldata» compare <span class="bottone">Re
   <li>Se si spegne la scelta nelle Impostazioni, le fatture già registrate restano in contabilità come sono.</li>
   <li>Se scadenzario e contabilità non coincidono (per esempio per una modifica fatta da un altro computer), la pagina Scadenzario lo segnala in <b>Da sistemare</b> e propone come rimediare.</li>
 </ul>
-<h3>Attività commerciale (teatro) <span class="chi">facoltativo</span></h3>
-<p>Solo per le parrocchie con un teatro, un cinema o un'altra attività seguita dal commercialista. È spenta: si accende in Impostazioni → <b>Fatture del teatro</b>.
-Quando si segna pagata una fattura, Divisio chiede se è <b>della parrocchia</b>, <b>del teatro</b>, <b>metà e metà</b> o un'altra percentuale:</p>
+<h3 id="gestioni">Gestioni a parte (teatro, campi scuola…) <span class="chi">facoltativo</span></h3>
+<p>Solo per le parrocchie che hanno attività con conti propri: per esempio un <b>teatro</b> seguito dalla commercialista, un cinema o i <b>campi scuola</b>.
+È spenta: si accende in Impostazioni → <b>Gestioni a parte</b>. La regola (indicata dall'Economato per il teatro) è:</p>
 <ul>
-  <li>la parte della parrocchia va sulla voce di spesa; la parte del teatro va sul conto scelto nelle Impostazioni (di solito "Gestione teatro", P02-05-04) e non tra le uscite della parrocchia;</li>
-  <li>se una fattura tutta del teatro è pagata dal conto del teatro, si spunta la casella apposita e in contabilità non si registra nulla;</li>
-  <li>nelle Impostazioni si possono scrivere le parole che indicano il teatro (es. "Sala della Comunità"): Divisio propone "del teatro" e chiede conferma.
-    Per i fornitori ricordati propone la scelta dell'ultima volta (es. metà e metà); negli altri casi lo chiede.</li>
+  <li>spese e incassi della gestione <b>non sono uscite né entrate della parrocchia</b>, anche se passano dalla cassa o dalla banca della parrocchia:
+    vanno nel <b>conto della gestione</b> (per il teatro «Gestione teatro», P02-05-04, fra i Debiti diversi);</li>
+  <li>a <b>fine anno</b> solo la <b>differenza fra ricavi e costi</b> entra fra le entrate della parrocchia, nella voce scelta per quella gestione
+    (per il teatro, a Firenze: <b>E01-05-02 «Ricavi gestione attività teatrale»</b>, che entra nel calcolo del 3%). Vedi il capitolo 13.</li>
 </ul>
+<ol>
+  <li>Prima <b>in UNIO</b>: crei il conto della gestione (se non c'è) e la voce di entrata per la differenza. Quale voce usare lo dice l'Economato.</li>
+  <li>Poi <b>in Divisio</b> → Impostazioni → <b>Gestioni a parte</b>: spunti <b>Ci sono gestioni a parte</b>, scriva il nome (es. «Campi scuola»)
+    e scelga il conto: quello che c'è già oppure un conto nuovo «Gestione …». Controlli che il codice sia lo stesso di UNIO.</li>
+  <li>Per ogni gestione scelga la <b>voce di entrata per la differenza di fine anno</b> e, se vuole, le parole che la indicano nelle fatture
+    (es. «Sala della Comunità»): Divisio propone la gestione e chiede conferma.</li>
+</ol>
+<p>Da quel momento, per ogni fattura (e per ogni movimento della banca) Divisio chiede di chi è:</p>
+<ul>
+  <li><b>Della parrocchia</b>: tutta fra le uscite della parrocchia.</li>
+  <li><b>Della gestione …</b>: tutta nel conto della gestione. Prima di essere pagate, queste fatture stanno nell'elenco <b>Gestioni a parte</b> dello Scadenzario.</li>
+  <li><b>Al 50% con la gestione …</b>: il totale con l'IVA si divide a metà: una metà fra le uscite della parrocchia, l'altra nel conto della gestione.</li>
+</ul>
+<p>Divisio ricorda la scelta per ogni fornitore (e per ogni contatore di luce e gas). Gli incassi della gestione (per esempio i biglietti del teatro)
+si registrano nel suo conto da Banca, scegliendo «Della gestione …», oppure da Registra con le causali del teatro (ETE, UTE).
+In <b>Inizio</b> il riquadro <b>Gestioni a parte</b> mostra, solo da vedere, incassi, spese e differenza dell'anno fino a oggi.</p>
+<div class="box avviso">Se una gestione è <b>in perdita</b> (i costi superano i ricavi), per ora Divisio non registra nulla: come si fa lo deve dire l'Economato.</div>
 
 <h2 id="banca">11. Estratti conto della banca <span class="chi">tutti</span></h2>
 <p>Invece di scrivere a mano i movimenti della banca, si può caricare l'<b>elenco dei movimenti</b> scaricato dalla banca online.
@@ -505,6 +526,10 @@ e i due modi non si mescolano nello stesso anno.</div>
   <li><i>Facoltativo</i> (primo modo del capitolo 12): per controllare che UNIO abbia tutto, in UNIO esporti il CSV dei saldi e lo carichi nel Rendiconto di Divisio
     → tutte le voci devono risultare "= UNIO". Il Rendiconto di Divisio è completo anche senza questo controllo.</li>
   <li>Con il <b>secondo modo</b> del capitolo 12: ricopi a mano nel Rendiconto Parrocchiale di UNIO le cifre del <b>Rendiconto di gestione</b> di Divisio.</li>
+  <li>Se ci sono <a href="#gestioni">gestioni a parte</a>: nel riquadro <b>Gestioni a parte: fine anno</b> scriva ricavi e costi definitivi di ogni gestione
+    (per il teatro, quelli della commercialista; Divisio propone le sue cifre), la data e prema <span class="bottone">Registra la differenza</span>.
+    Si fa <b>una volta sola</b> all'anno; la stessa registrazione va fatta anche in UNIO (a mano: non ha cassa né banca, quindi non è nel file per UNIO).
+    Se serve correggerla: <span class="bottone">Togli questa registrazione</span> e la si rifà.</li>
   <li>Per il Consiglio per gli Affari Economici: <span class="bottone">Stampa / PDF</span>.</li>
   <li>Bilancio di previsione: si può partire da <span class="bottone">Copia la previsione del …</span> (quella dell'anno prima) oppure da
     <span class="bottone">Parti dalle cifre vere del …</span> (entrate e uscite dell'anno prima), e poi correggere le cifre.</li>

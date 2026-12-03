@@ -9,7 +9,8 @@
 //  altrimenti chiede di scegliere la voce.
 
 import { scritturaSemplice } from "./scritture.js";
-import { righePagamento, dividi, PAGATA } from "./scadenzario.js";
+import { righePagamento, PAGATA } from "./scadenzario.js";
+import { CONTO_TEATRO } from "./gestioni.js";
 import { REGOLE } from "./suggerimenti.js";
 import { chiaveFornitore } from "./fatture.js";
 import { ricordoPer } from "./servizi.js";
@@ -310,23 +311,23 @@ export function preparaRighe(righe, dati) {
       const r0 = fornitori.find((x) => x.chiave === chiaveFornitore(fa.fattura)) ?? forn;
       const ricordo = r0?.valore ? { ...r0, voce: ricordoPer(r0.valore, fa.fattura)?.voce } : r0;
       const voce = usabile(ricordo?.voce) ? ricordo.voce : usabile(fa.rata.voce) ? fa.rata.voce : "";
-      return { ...p, stato: "fattura", fattura: { id: fa.fattura.id, n: fa.rata.n, motivo: fa.motivo }, usaFattura: true, voce, quotaTeatro: Number(fa.fattura.quotaTeatro ?? ricordo?.quotaTeatro) || 0,
+      return { ...p, stato: "fattura", fattura: { id: fa.fattura.id, n: fa.rata.n, motivo: fa.motivo }, usaFattura: true, voce, quotaTeatro: Number(fa.fattura.quotaTeatro ?? ricordo?.quotaTeatro) || 0, gestione: fa.fattura.quotaTeatro != null ? fa.fattura.gestione || "" : ricordo?.gestione || "",
         livello: voce ? "fornitore" : "nessuno", motivo: `Paga la fattura ${fa.fattura.fornitore} n. ${fa.fattura.numero} (${fa.motivo}).` };
     }
 
     // 3. scelta ricordata per questo nome
     const tipoMem = (s) => (s.tipo === "spostamento" || (segno > 0 ? s.tipo === "entrata" : s.tipo === "uscita"));
-    const scelte = (mem?.scelte ?? []).filter((s) => tipoMem(s) && (s.tipo === "spostamento" ? s.altra && s.altra !== cassa : usabile(s.voce)));
+    const scelte = (mem?.scelte ?? []).filter((s) => tipoMem(s) && (s.tipo === "spostamento" ? s.altra && s.altra !== cassa : usabile(s.voce) || s.quotaTeatro >= 100));
     const stessa = scelte.find((s) => s.firma === p.firma);
     const usata = stessa ?? (scelte.length === 1 || !p.firma ? [...scelte].sort((a, b) => (b.volte ?? 0) - (a.volte ?? 0))[0] : null);
     if (usata) {
       const chi = mem.nome ? maiuscole(mem.nome) : "questo movimento";
-      return pronto({ ...p, tipo: usata.tipo, voce: usata.tipo === "spostamento" ? "" : usata.voce, altra: usata.tipo === "spostamento" ? usata.altra : "", quotaTeatro: Number(usata.quotaTeatro) || 0,
+      return pronto({ ...p, tipo: usata.tipo, voce: usata.tipo === "spostamento" ? "" : usata.voce, altra: usata.tipo === "spostamento" ? usata.altra : "", quotaTeatro: Number(usata.quotaTeatro) || 0, gestione: usata.gestione || "",
         livello: "ricordato", motivo: stessa && p.firma ? `Scelta dell'ultima volta per ${chi} («${p.firma}»).` : `Scelta dell'ultima volta per ${chi}.` });
     }
 
     // 4. fornitore conosciuto dalle fatture
-    if (forn && segno < 0 && usabile(forn.voce)) return pronto({ ...p, voce: forn.voce, quotaTeatro: Number(forn.quotaTeatro) || 0, livello: "fornitore", motivo: `È la voce usata per le fatture di ${forn.nome}.` });
+    if (forn && segno < 0 && usabile(forn.voce)) return pronto({ ...p, voce: forn.voce, quotaTeatro: Number(forn.quotaTeatro) || 0, gestione: forn.gestione || "", livello: "fornitore", motivo: `È la voce usata per le fatture di ${forn.nome}.` });
 
     // 5. parole della descrizione (prima la descrizione, poi anche la categoria della banca)
     for (const testo of [p.descrizione, `${p.descrizione} ${p.categoria ?? ""}`]) {
@@ -351,7 +352,7 @@ export function preparaRighe(righe, dati) {
 /** Una proposta è "pronta" quando ha tutto quello che serve per registrarla. */
 export function completa(p) {
   if (p.stato === "fattura" && p.usaFattura) return Boolean(p.voce) || (p.quotaTeatro >= 100);
-  if (fuoriContabilita(p)) return true;
+  if (p.tipo !== "spostamento" && p.quotaTeatro >= 100) return true;   // tutto della gestione a parte: non serve la voce
   if (p.tipo === "spostamento") return Boolean(p.altra);
   return Boolean(p.voce);
 }
@@ -360,33 +361,26 @@ export const aggiornaStato = (p) => (["gia-importato", "gia-registrato", "forse-
 
 /* ---------- registrazioni ---------- */
 
-/** Uscita del teatro o di un'altra gestione (divisione delle fatture accesa): non entra in contabilità. */
-export const fuoriContabilita = (p) => p.importo < 0 && p.tipo !== "spostamento" && (Number(p.quotaTeatro) || 0) >= 100;
-
-/** Importo che entra davvero in contabilità sulla banca (con segno): al 50% solo metà, fuori contabilità zero. */
-export function importoRegistrato(p) {
-  if (p.tipo === "spostamento" || p.importo > 0) return p.importo;
-  if (fuoriContabilita(p)) return 0;
-  return -dividi(-p.importo, p.quotaTeatro).parrocchia;
-}
+/** Conto della gestione a parte di una proposta (quella scelta, altrimenti il teatro come prima della 0.16). */
+const contoGestione = (p, opz = {}) => p.gestione || opz.contoTeatro || CONTO_TEATRO;
 
 /**
  * Righe in partita doppia per una proposta (non per il pagamento di una fattura: quello lo fa segnaPagata).
- *  entrata: Dare banca / Avere voce   ·  uscita: Dare voce / Avere banca (al 50%: solo la metà della parrocchia)
+ *  entrata: Dare banca / Avere voce   ·  uscita: Dare voce / Avere banca
+ *  gestione a parte (quotaTeatro): la sua parte va nel conto della gestione (entrata: tutta; uscita: tutta o metà)
  *  spostamento: i soldi entrano nella banca dall'altra cassa (importo +) o escono verso l'altra (importo −)
  */
-export function righeProposta(p, cassa, { contoTeatro } = {}) {
+export function righeProposta(p, cassa, opz = {}) {
   const importo = Math.abs(p.importo);
   if (p.tipo === "spostamento") return p.importo > 0 ? scritturaSemplice({ tipo: "spostamento", importo, da: p.altra, verso: cassa }) : scritturaSemplice({ tipo: "spostamento", importo, da: cassa, verso: p.altra });
-  if (p.tipo === "entrata") return scritturaSemplice({ tipo: "entrata", importo, voce: p.voce, cassa });
-  return righePagamento({ notaCredito: false }, { importo }, { cassa, voce: p.voce, quotaTeatro: p.quotaTeatro || 0, contoTeatro });
+  if (p.tipo === "entrata") return scritturaSemplice({ tipo: "entrata", importo, voce: p.quotaTeatro >= 100 ? contoGestione(p, opz) : p.voce, cassa });
+  return righePagamento({ notaCredito: false }, { importo }, { cassa, voce: p.voce, quotaTeatro: p.quotaTeatro || 0, contoTeatro: contoGestione(p, opz) });
 }
 
 /** Movimento di Divisio per una proposta. importazione = {id, file, il}. */
 export function movimentoProposta(p, cassa, importazione, opz = {}) {
-  const meta = p.tipo === "uscita" && p.quotaTeatro > 0 && p.quotaTeatro < 100 && !opz.contoTeatro ? ` – quota della parrocchia ${100 - p.quotaTeatro}%` : "";
   return {
-    id: p.id, data: p.data, descr: (spazi(p.descr) || descrizioneProposta(p)) + meta, tipo: p.tipo, righe: righeProposta(p, cassa, opz), origine: "banca",
+    id: p.id, data: p.data, descr: spazi(p.descr) || descrizioneProposta(p), tipo: p.tipo, righe: righeProposta(p, cassa, opz), origine: "banca",
     banca: datiBanca(p, cassa, importazione),
   };
 }
@@ -401,7 +395,7 @@ export const modalitaDaTesto = (testo) => (/\bsdd\b|addebito\s*diretto|\brid\b/i
  * Tiene al massimo 8 scelte diverse per nome (le più recenti).
  */
 export function ricorda(valore, p, oggi) {
-  const scelta = { tipo: p.tipo, voce: p.tipo === "spostamento" ? "" : p.voce, altra: p.tipo === "spostamento" ? p.altra : "", firma: p.firma, quotaTeatro: p.quotaTeatro || 0 };
+  const scelta = { tipo: p.tipo, voce: p.tipo === "spostamento" ? "" : p.voce, altra: p.tipo === "spostamento" ? p.altra : "", firma: p.firma, quotaTeatro: p.quotaTeatro || 0, ...(p.quotaTeatro ? { gestione: p.gestione || "" } : {}) };
   const scelte = (valore?.scelte ?? []).filter((s) => !(s.firma === scelta.firma && (s.tipo === "spostamento") === (scelta.tipo === "spostamento") && (s.tipo === "entrata") === (scelta.tipo === "entrata")));
   const prima = (valore?.scelte ?? []).find((s) => s.firma === scelta.firma && s.tipo === scelta.tipo && s.voce === scelta.voce && s.altra === scelta.altra);
   scelte.unshift({ ...scelta, volte: (prima?.volte ?? 0) + 1, ultima: oggi });

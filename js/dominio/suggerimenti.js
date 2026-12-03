@@ -5,6 +5,8 @@
 //  3. parole della fattura (regole riprese dallo "Scadenzario-fatture", categorizeService, collegate ai sottoconti della Diocesi).
 // Se nessuna regola è abbastanza chiara, non propone nulla e chiede.
 
+import { CONTO_TEATRO, nomeScelta, nomeGestione, gestioneDalleParole } from "./gestioni.js";
+
 const nome = (f) => String(f.fornitore || "questo fornitore");
 /** Fine frase senza doppio punto quando il nome finisce già con "." (es. "s.n.c."). */
 const punto = (t) => (t.endsWith(".") ? t : t + ".");
@@ -60,20 +62,20 @@ export function proponiVoce(f, { ricordo, pagate = [], contiAttivi }) {
   return { voce: "", motivo: voci.length > 1 ? "La fattura potrebbe riguardare più voci: scelga lei quella giusta." : "Divisio non sa quale voce usare: la scelga lei dall'elenco.", livello: "nessuno" };
 }
 
-const NOMI_GESTIONE = { 0: "della parrocchia", 50: "al 50%", 100: "del teatro o di altra gestione" };
-
 /**
- * Di chi è la fattura (solo se la divisione delle fatture è accesa): 0 parrocchia, 50 al 50%, 100 teatro o altra gestione.
- * ricordo: {quotaTeatro} salvato per il fornitore; parole: frasi che indicano il teatro (scritte nelle Impostazioni).
- * Restituisce {quota, motivo, chiedi}: chiedi = true quando Divisio non è sicuro e l'utente deve scegliere.
+ * Di chi è la fattura (solo se ci sono gestioni a parte): quota 0 parrocchia, 100 tutta della gestione, 50 metà e metà.
+ * ricordo: {quotaTeatro, gestione} salvato per il fornitore; gestioni: elenco delle gestioni a parte (dominio/gestioni.js),
+ * ognuna con le sue parole. parole (vecchio modo): frasi che indicano l'unica gestione, il teatro.
+ * Restituisce {quota, conto, motivo, chiedi}: chiedi = true quando Divisio non è sicuro e l'utente deve scegliere.
  * quota = null quando non c'è nessuna proposta.
  */
-export function propostaTeatro(f, { ricordo, parole = [] }) {
+export function propostaTeatro(f, { ricordo, gestioni = [], parole = [] }) {
+  const gs = gestioni.length ? gestioni : [{ conto: CONTO_TEATRO, nome: "Teatro", parole }];
   const q = ricordo?.quotaTeatro;
-  if (q === 0 || q === 50 || q === 100) return { quota: q, motivo: `Per ${nome(f)}${ricordo.perServizio ? ` (${ricordo.perServizio})` : ""} l'ultima volta ha scelto: ${NOMI_GESTIONE[q]}.`, chiedi: false };
-  const testo = norm(`${f.intestatario} ${f.descrizione} ${(f.righe ?? []).join(" ")}`);
-  const trovata = parole.map((p) => String(p).trim()).filter(Boolean).find((p) => testo.includes(norm(p)));
-  if (trovata) return { quota: 100, motivo: `La fattura contiene «${trovata}»: sembra del teatro o di un'altra gestione. Lo confermi.`, chiedi: true };
+  const conto = q ? (gs.some((g) => g.conto === ricordo.gestione) ? ricordo.gestione : gs[0].conto) : "";
+  if (q === 0 || q === 50 || q === 100) return { quota: q, conto, motivo: `Per ${nome(f)}${ricordo.perServizio ? ` (${ricordo.perServizio})` : ""} l'ultima volta ha scelto: ${nomeScelta(q, conto, gs)}.`, chiedi: false };
+  const trovata = gestioneDalleParole(`${f.intestatario} ${f.descrizione} ${(f.righe ?? []).join(" ")}`, gs);
+  if (trovata) return { quota: 100, conto: trovata.gestione.conto, motivo: `La fattura contiene «${trovata.parola}»: sembra della ${nomeGestione(trovata.gestione)}. Lo confermi.`, chiedi: true };
   const prima = typeof q === "number" && q > 0 ? ` (l'ultima volta per ${nome(f)} era stata indicata una parte del ${q}%)` : "";
-  return { quota: null, motivo: `È della parrocchia, del teatro / di un'altra gestione o al 50%? Divisio non lo sa: lo scelga lei${prima}.`, chiedi: true };
+  return { quota: null, conto: "", motivo: `È della parrocchia, di una gestione a parte (${gs.map((g) => g.nome).join(", ")}) o al 50%? Divisio non lo sa: lo scelga lei${prima}.`, chiedi: true };
 }

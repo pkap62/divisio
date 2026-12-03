@@ -7,7 +7,8 @@ import { GRUPPI, isCassaBanca, casseInOrdine, prossimoCodiceCassa, crescInDare, 
 import { causaliPer, libera } from "../dominio/causali.js";
 import { esc, eur, oggiISO, scarica, toast, locale, opzioniConti, $ } from "./util.js";
 import { vistaCard as cardCondivisione, azioni as azioniCondivisione, condivisioneImpostata } from "./condivisione.js";
-import { teatro, registraFatture, CHIAVE_REGISTRA } from "./fatture.js";
+import { teatro, gestioni, registraFatture, CHIAVE_REGISTRA } from "./fatture.js";
+import { nuovoCodice, nomeGestione, CONTO_TEATRO } from "../dominio/gestioni.js";
 import { apriRiquadro as apriCaricaUNIO } from "./importa.js";
 import { VERSIONE } from "../versione.js";
 import { stessaBanca, unisciBanche } from "../dominio/unisciBanche.js";
@@ -172,7 +173,7 @@ function elencoCausali(arch) {
   const tutte = causaliPer("pd", { teatro: teatro(arch).attivo });
   return `<details data-chiave="elenco-causali"><summary>Vedi le causali e le loro voci (${tutte.length})</summary>
     <p class="hint">Sono le causali della Diocesi di Firenze, come in UNIO. ${teatro(arch).attivo
-      ? "Le causali del teatro (ETE, UTE) in Divisio hanno anche la cassa e le banche." : "Le causali del teatro (ETE, UTE) compaiono se è accesa la funzione «Fatture del teatro o di altre gestioni»."}
+      ? "Le causali del teatro (ETE, UTE) in Divisio hanno anche la cassa e le banche." : "Le causali del teatro (ETE, UTE) compaiono se sono accese le «Gestioni a parte»."}
       Quelle segnate «solo partita doppia» si usano con «Sono pratico: usa la partita doppia».</p>
     <div class="scorri"><table class="righe"><tr><th>Causale</th><th>Tipo</th><th>Voci</th></tr>
       ${tutte.map((c) => `<tr><td><b>${esc(c.codice)}</b> · ${esc(c.descr)}</td><td>${esc(c.tipologia)}${c.modo === "pd" ? " <span class=\"hint\">(solo partita doppia)</span>" : ""}</td><td>${voci(c)}</td></tr>`).join("")}
@@ -192,25 +193,62 @@ function cardRegistraFatture(arch) {
   </div>`;
 }
 
-/* ---------- fatture del teatro o di altre gestioni (facoltativo, spento per tutti all'inizio) ---------- */
+/* ---------- gestioni a parte (facoltativo, spento per tutti all'inizio) ---------- */
 function cardTeatro(arch) {
   const t = teatro(arch);
-  return `<div class="card"><h3>Fatture del teatro o di altre gestioni</h3>
-    <p class="hint">Solo per le parrocchie che ricevono anche fatture di un teatro, un cinema o un'altra gestione separata.
+  const gs = gestioni(arch);
+  const usati = new Set(gs.map((g) => g.conto));
+  const altriPassivi = arch.contiAttivi().concat([...arch.conti.values()].filter((c) => c.attivo === false))
+    .filter((c) => /^P\d/.test(c.codice) && !usati.has(c.codice)).sort((a, b) => a.codice.localeCompare(b.codice));
+  const voceEntrata = (g, i) => `<select data-cambia="gestioneVoce" data-i="${i}" aria-label="Voce di entrata per la differenza">${opzioniConti(arch.contiAttivi(), { tipi: ["E"], selezionato: g.voce, vuota: "— non ancora scelta —" })}</select>`;
+  return `<div class="card"><h3>Gestioni a parte</h3>
+    <p class="hint">Solo per le parrocchie che hanno attività con conti propri, per esempio un <b>teatro</b>, un cinema o i <b>campi scuola</b>.
       Se non serve, la lasci spenta: non comparirà da nessuna parte.</p>
     <label class="spunta-riga"><input type="checkbox" class="spunta-grande" data-cambia="teatroAttivo" ${t.attivo ? "checked" : ""}>
-      Per ogni fattura chiedimi di chi è</label>
-    ${t.attivo ? `<p>Quando carica le fatture (e quando le segna pagate) Divisio chiede di scegliere tra:</p>
+      Ci sono gestioni a parte</label>
+    ${t.attivo ? `<p>Come funziona:</p>
       <ol class="passi">
-        <li><b>Della parrocchia</b>: entra in contabilità per intero.</li>
-        <li><b>Del teatro o di altra gestione</b>: non entra in contabilità; resta da parte, nell'elenco «Teatro e altre gestioni» della pagina Scadenzario.</li>
-        <li><b>Al 50%</b>: il totale con l'IVA si divide a metà e in contabilità entra solo una metà.</li>
+        <li>Ogni gestione ha <b>un conto suo</b> (per esempio «Gestione teatro», fra i Debiti diversi). Spese e incassi della gestione vanno lì:
+          <b>non sono uscite né entrate della parrocchia</b>, anche se passano dalla cassa o dalla banca della parrocchia.</li>
+        <li>Per ogni fattura (e per ogni movimento della banca) Divisio chiede di chi è: <b>della parrocchia</b>, <b>della gestione</b>
+          oppure <b>al 50%</b> (metà fra le uscite della parrocchia, metà nel conto della gestione). Ricorda la scelta per ogni fornitore.</li>
+        <li>A <b>fine anno</b>, nella pagina Rendiconto, si scrivono ricavi e costi della gestione: <b>solo la differenza</b>
+          entra fra le entrate della parrocchia, nella voce scelta qui sotto.</li>
       </ol>
-      <p class="hint">Divisio ricorda la scelta fatta per ogni fornitore e la volta dopo la propone già; lei la vede sempre e può confermarla o cambiarla.</p>
-      <label class="campo" for="t-parole">Parole che indicano il teatro o l'altra gestione (facoltativo)</label>
-      <input id="t-parole" type="text" value="${esc(t.parole.join(", "))}" placeholder="es. Sala della Comunità, cinema, teatro" data-cambia="teatroParole">
-      <p class="hint">Separate da virgole. Se una fattura le contiene (nell'intestazione o nella descrizione), Divisio propone «del teatro o di altra gestione» e chiede di confermare.</p>` : ""}
+      <p class="hint">Lo stesso conto e la stessa voce devono esserci anche in UNIO: li crei prima in UNIO e poi qui, con lo stesso codice.
+        Quale voce usare lo dice l'Economato (per il teatro, a Firenze: E01-05-02 «Ricavi gestione attività teatrale»).</p>
+      ${gs.map((g, i) => `<div class="voce-carico">
+        <div class="griglia g2">
+          <div><label class="campo" for="g-nome-${i}">Nome della gestione</label>
+            <input id="g-nome-${i}" type="text" value="${esc(g.nome)}" data-cambia="gestioneNome" data-i="${i}"></div>
+          <div><label class="campo">Conto della gestione</label>
+            <div>${esc(arch.nomeConto(g.conto))} <span class="codice">${esc(g.conto)}</span></div></div>
+          <div><label class="campo">Voce di entrata per la differenza di fine anno</label>${voceEntrata(g, i)}</div>
+          <div><label class="campo" for="g-parole-${i}">Parole che la indicano nelle fatture (facoltativo)</label>
+            <input id="g-parole-${i}" type="text" value="${esc(g.parole.join(", "))}" placeholder="es. Sala della Comunità, teatro" data-cambia="gestioneParole" data-i="${i}"></div>
+        </div>
+        ${g.voce ? "" : `<div class="avviso piccola">Manca la voce di entrata: senza, a fine anno la differenza non si può registrare.</div>`}
+        <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="togliGestione" data-i="${i}">Togli dall'elenco</button></div>
+      </div>`).join("") || `<p class="hint">Nessuna gestione: ne aggiunga una qui sotto.</p>`}
+      <h4>Aggiungi una gestione</h4>
+      <div class="griglia g2">
+        <div><label class="campo" for="g-nuova">Nome</label><input id="g-nuova" type="text" placeholder="es. Campi scuola"></div>
+        <div><label class="campo" for="g-conto">Conto</label><select id="g-conto">
+          <option value="">Nuovo conto «Gestione …» fra i Debiti diversi (${esc(nuovoCodice(arch.conti))})</option>
+          ${altriPassivi.map((c) => `<option value="${c.codice}">${esc(c.nome)} (${c.codice})</option>`).join("")}</select></div>
+      </div>
+      <p class="hint">Il conto nuovo prende il primo numero libero: se in UNIO ha un numero diverso, scelga quello di UNIO dopo averlo aggiunto in Piano dei conti.</p>
+      <div class="riga-bottoni stretta"><button class="btn piccolo" data-azione="aggiungiGestione">Aggiungi la gestione</button></div>` : ""}
   </div>`;
+}
+
+/** Salva l'elenco delle gestioni a parte. */
+const salvaGestioni = (ctx, elenco, etichetta) => ctx.arch.salvaImpostazione("gestioni", elenco, { etichetta });
+/** Cambia un dato della gestione n. data-i dell'elemento. */
+async function cambiaGestione(ctx, el, cambi) {
+  const elenco = gestioni(ctx.arch).map((g, i) => (i === Number(el.dataset.i) ? { ...g, ...cambi } : g));
+  await salvaGestioni(ctx, elenco, "Modifica di una gestione a parte");
+  toast("Salvato ✓");
 }
 
 const CAMPI_PARROCCHIA = [
@@ -363,15 +401,16 @@ export const cambia = {
     ctx.aggiorna();
   },
   async teatroAttivo(el, ev, ctx) {
-    await ctx.arch.salvaImpostazione("teatro", { ...teatro(ctx.arch), attivo: el.checked }, { etichetta: el.checked ? "Fatture del teatro o di altre gestioni accese" : "Fatture del teatro o di altre gestioni spente" });
-    toast(el.checked ? "Fatture del teatro o di altre gestioni: scelta attivata ✓" : "Fatture del teatro o di altre gestioni: scelta spenta");
+    // chi la accende per la prima volta parte con l'elenco vuoto (chi usava già il teatro lo ritrova: vedi elencoGestioni)
+    const primaVolta = el.checked && !teatro(ctx.arch).attivo && !Array.isArray(ctx.arch.impostazione("gestioni")) && !ctx.arch.movimenti().some((m) => m.righe.some((r) => r.conto === CONTO_TEATRO));
+    if (primaVolta) await salvaGestioni(ctx, [], "Gestioni a parte");
+    await ctx.arch.salvaImpostazione("teatro", { ...teatro(ctx.arch), attivo: el.checked }, { etichetta: el.checked ? "Gestioni a parte accese" : "Gestioni a parte spente" });
+    toast(el.checked ? "Gestioni a parte: attivate ✓" : "Gestioni a parte: spente (i movimenti già registrati restano)");
     ctx.aggiorna();
   },
-  async teatroParole(el, ev, ctx) {
-    const parole = el.value.split(",").map((p) => p.trim()).filter(Boolean);
-    await ctx.arch.salvaImpostazione("teatro", { ...teatro(ctx.arch), parole }, { etichetta: "Parole che indicano il teatro" });
-    toast("Salvato ✓");
-  },
+  async gestioneNome(el, ev, ctx) { await cambiaGestione(ctx, el, { nome: el.value.trim() || "senza nome" }); },
+  async gestioneVoce(el, ev, ctx) { await cambiaGestione(ctx, el, { voce: el.value }); ctx.aggiorna(); },
+  async gestioneParole(el, ev, ctx) { await cambiaGestione(ctx, el, { parole: el.value.split(",").map((p) => p.trim()).filter(Boolean) }); },
   autore(el, ev, ctx) { const n = el.value.trim(); locale.scrivi("autore", n); ctx.arch.impostaAutore(n); toast("Nome salvato ✓"); },
   async parrocchia(el, ev, ctx) {
     const par = { ...ctx.arch.impostazione("parrocchia", {}), [el.dataset.campo]: el.value.trim() };
@@ -417,6 +456,27 @@ export function salvaCopia(ctx, suffisso = "") {
 }
 
 export const azioni = {
+  async aggiungiGestione(el, ev, ctx) {
+    const nome = $("#g-nuova")?.value.trim();
+    if (!nome) { toast("Scriva il nome della gestione"); return; }
+    const conti = ctx.arch.conti;
+    let conto = $("#g-conto")?.value;
+    if (!conto) {
+      conto = nuovoCodice(conti);
+      await ctx.arch.salvaConto({ codice: conto, nome: `Gestione ${nome.toLowerCase()}`, attivo: true });
+    } else if (conti.get(conto)?.attivo === false) await ctx.arch.salvaConto({ codice: conto, attivo: true });
+    await salvaGestioni(ctx, [...gestioni(ctx.arch), { conto, nome, voce: "", parole: [] }], `Gestione a parte «${nome}» aggiunta`);
+    toast(`Aggiunta la ${nomeGestione({ nome })} ✓ Scelga la voce di entrata per la differenza.`);
+    ctx.aggiorna();
+  },
+  async togliGestione(el, ev, ctx) {
+    const elenco = gestioni(ctx.arch);
+    const g = elenco[Number(el.dataset.i)];
+    if (!g || !confirm(`Togliere la ${nomeGestione(g)} dall'elenco?\n\nIl conto ${g.conto} e i movimenti già registrati restano.`)) return;
+    await salvaGestioni(ctx, elenco.filter((x) => x !== g), `Gestione a parte «${g.nome}» tolta`);
+    toast("Tolta dall'elenco ✓");
+    ctx.aggiorna();
+  },
   ...azioniCondivisione,
   vaiCaricaUNIO(el, ev, ctx) { apriCaricaUNIO(); ctx.vai("movimenti"); },
   vaiCasseBanche() {

@@ -6,9 +6,10 @@
 
 import { leggiFatturaPA, xmlDaP7m, testoDaByte, trovaDoppione, stessaFattura, chiaveFornitore, MODALITA, nomeModalita, modalitaInContanti, TIPI_DOCUMENTO } from "../dominio/fatture.js";
 import { leggiFatturaDaTesto, imparaModello } from "../dominio/fatturePDF.js";
-import { nuovaFattura, segnaPagata, tornaDaPagare, scadenze, riepilogo, coerenza, righePagamento, dividi, descrizione, idMovimento, testoModalita, PAGATA, GESTIONI, gestioneValida, nomeGestione,
+import { nuovaFattura, segnaPagata, tornaDaPagare, scadenze, riepilogo, coerenza, righePagamento, dividi, descrizione, idMovimento, testoModalita, PAGATA, gestioneValida,
   segnaSaldata, daRegistrare, registraSaldata, cambiaDataSaldata, colore } from "../dominio/scadenzario.js";
 import { proponiVoce, propostaTeatro } from "../dominio/suggerimenti.js";
+import { elencoGestioni, scelteGestione, chiaveScelta, leggiChiave, contoDi, nomeScelta } from "../dominio/gestioni.js";
 import { ricordoPer, ricordoAggiornato, diversoServizio, etichettaServizio } from "../dominio/servizi.js";
 import { trovaForseDoppione } from "../dominio/doppioni.js";
 import { azzeraScadenzario } from "../dominio/azzera.js";
@@ -26,8 +27,12 @@ let filtro = locale.leggi("fatture-filtro", "dapagare");
 let azzera = null;   // riquadro "Azzera lo scadenzario" aperto: { ancheUscite, capito }
 
 /* ---------- impostazioni che servono qui ---------- */
-// Divisione delle fatture parrocchia / 50% / teatro o altra gestione: SPENTA per tutti finché non la si accende nelle Impostazioni.
+// Gestioni a parte (parrocchia / gestione / 50%): SPENTE per tutti finché non le si accende nelle Impostazioni.
+// L'interruttore si chiama "teatro" per ragioni storiche: dalla 0.16 accende le «gestioni a parte» (teatro, campi scuola…).
 export const teatro = (arch) => ({ attivo: false, parole: [], ...arch.impostazione("teatro", {}) });
+/** Gestioni a parte in uso (vuoto se la funzione è spenta). */
+export const gestioni = (arch) => (teatro(arch).attivo ? elencoGestioni(arch.impostazione("gestioni"), teatro(arch), arch.conti) : []);
+const divisa = (arch) => gestioni(arch).length > 0;
 // Registrare le fatture saldate in contabilità: SPENTO per tutti finché non lo si accende nelle Impostazioni (lo scadenzario resta un promemoria).
 export const CHIAVE_REGISTRA = "scadenzario-registra";
 export const registraFatture = (arch) => Boolean(arch.impostazione(CHIAVE_REGISTRA, false));
@@ -55,20 +60,30 @@ const opzioniPDF = (arch) => {
 export function problemi(arch) {
   return coerenza(arch.fatture(), (id) => arch.movimento(id), arch.movimenti().filter((m) => m.fattura));
 }
-/** Fattura del teatro o di altra gestione, scelta quando è stata caricata: resta fuori dallo scadenzario e dalla contabilità. */
-export const diAltraGestione = (arch, f) => teatro(arch).attivo && f.quotaTeatro === 100 && f.rate.every((r) => r.stato !== PAGATA);
+/** Fattura tutta di una gestione a parte, scelta quando è stata caricata: resta fuori dalle scadenze della parrocchia. */
+export const diAltraGestione = (arch, f) => divisa(arch) && f.quotaTeatro === 100 && f.rate.every((r) => r.stato !== PAGATA);
 /** Fatture che riguardano la contabilità della parrocchia (quelle di altre gestioni no). */
 export const fattureDellaParrocchia = (arch) => arch.fatture().filter((f) => !diAltraGestione(arch, f));
 export const elencoScadenze = (arch) => scadenze(fattureDellaParrocchia(arch), oggiISO());
 
-/** Etichetta piccola con la scelta parrocchia / 50% / altra gestione (niente per "della parrocchia"). */
-const pillaGestione = (q) => (q === 50 ? ` <span class="pill teatro-pill">al 50%</span>` : q === 100 ? ` <span class="pill teatro-pill">altra gestione</span>`
-  : q > 0 ? ` <span class="pill teatro-pill">teatro ${q}%</span>` : "");
+/** Etichetta piccola con la gestione (niente per "della parrocchia"). */
+function pillaGestione(q, conto, gs) {
+  if (!q) return "";
+  const nome = gs.find((g) => g.conto === conto)?.nome ?? "altra gestione";
+  return ` <span class="pill teatro-pill">${esc(nome)}${q < 100 ? ` ${q}%` : ""}</span>`;
+}
+/** Chiave della scelta già fatta ("quota|conto"), oppure null se non è ancora stata scelta. */
+const sceltaDi = (quota, conto) => (gestioneValida(quota) ? chiaveScelta(quota, conto) : null);
 
-/** Pulsanti delle tre scelte. attributi: testo da aggiungere a ogni pulsante (data-azione, ecc.). */
-const pulsantiGestione = (scelta, attributi, piccoli = false) => `<div class="scelta ${piccoli ? "piccola" : ""}">${GESTIONI.map((g) =>
-  `<button type="button" class="${scelta === g.quota ? "on sposta" : ""}" ${attributi} data-q="${g.quota}" title="${esc(g.spiega)}">${esc(g.nome)}</button>`).join("")}</div>`;
-const spiegaGestione = (q) => (gestioneValida(q) ? `<p class="hint">${esc(nomeGestione(q))}: ${esc(GESTIONI.find((g) => g.quota === q).spiega)}.</p>` : "");
+/** Pulsanti delle scelte: della parrocchia, e per ogni gestione «tutta» e «al 50%». attributi: data-azione, ecc. */
+const pulsantiGestione = (scelta, attributi, gs, piccoli = false) => `<div class="scelta ${piccoli ? "piccola" : ""}">${scelteGestione(gs).map((g) => {
+  const k = chiaveScelta(g.quota, g.conto);
+  return `<button type="button" class="${scelta === k ? "on sposta" : ""}" ${attributi} data-k="${k}" title="${esc(g.spiega)}">${esc(g.nome)}</button>`;
+}).join("")}</div>`;
+function spiegaGestione(k, gs) {
+  const g = scelteGestione(gs).find((x) => chiaveScelta(x.quota, x.conto) === k);
+  return g ? `<p class="hint">${esc(g.nome)}: ${esc(g.spiega)}.</p>` : "";
+}
 
 /* ---------- lettura dei file ---------- */
 const estensione = (nome) => (/\.(xml|p7m|pdf)$/i.exec(nome)?.[1] ?? "").toLowerCase();
@@ -101,10 +116,10 @@ async function leggiFile(file, arch) {
 
 /** Proposta "di chi è" per una fattura letta (solo con la divisione accesa): dalla scelta ricordata o dalle parole. */
 function proponiGestione(v, arch) {
-  const t = teatro(arch);
-  if (!t.attivo || !v.dati || v.errore) return v;
-  const pt = propostaTeatro(v.dati, { ricordo: ricordo(arch, v.dati), parole: t.parole });
-  return { ...v, quota: pt.quota, quotaScelta: !pt.chiedi, quotaMotivo: pt.motivo, quotaRicordata: !pt.chiedi };
+  const gs = gestioni(arch);
+  if (!gs.length || !v.dati || v.errore) return v;
+  const pt = propostaTeatro(v.dati, { ricordo: ricordo(arch, v.dati), gestioni: gs });
+  return { ...v, quota: pt.quota, gestione: pt.conto, quotaScelta: !pt.chiedi, quotaMotivo: pt.motivo, quotaRicordata: !pt.chiedi };
 }
 
 /**
@@ -159,7 +174,7 @@ export function vista(ctx) {
   const el = tutte.filter((x) => !diAltraGestione(arch, x.fattura));
   const r = riepilogo(el);
   if (filtro === "altre" && !altre.length) filtro = "dapagare";
-  const filtri = [["dapagare", "Da saldare"], ["pagate", "Saldate"], ["tutte", "Tutte"], ...(altre.length ? [["altre", `Teatro e altre gestioni (${altre.length})`]] : [])];
+  const filtri = [["dapagare", "Da saldare"], ["pagate", "Saldate"], ["tutte", "Tutte"], ...(altre.length ? [["altre", `Gestioni a parte (${altre.length})`]] : [])];
   const mostrate = filtro === "altre" ? altre : filtro === "tutte" ? tutte : el.filter((x) => (filtro === "pagate") === (x.rata.stato === PAGATA));
   const pr = problemi(arch);
   return `
@@ -184,7 +199,8 @@ export function vista(ctx) {
     <div class="scelta filtro-fatture">
       ${filtri.map(([k, n]) => `<button class="${filtro === k ? "on sposta" : ""}" data-azione="filtro" data-v="${k}">${n}</button>`).join("")}
     </div>
-    ${filtro === "altre" ? `<p class="hint">Fatture del teatro o di altre gestioni: non sono da pagare con i soldi della parrocchia e non entrano in contabilità.
+    ${filtro === "altre" ? `<p class="hint">Fatture tutte di una gestione a parte (${gestioni(arch).map((g) => esc(g.nome)).join(", ")}): restano fuori dalle scadenze della parrocchia.
+      Se si pagano dalla cassa o dalla banca della parrocchia, quando si registrano vanno nel conto della gestione, non fra le uscite.
       Se una è finita qui per sbaglio, apra «Dettagli» e scelga «Della parrocchia» o «Al 50%».</p>` : ""}
     ${tabellaScadenze(mostrate, ctx)}
   </div>
@@ -221,28 +237,30 @@ function vistaCarico(ctx) {
   const valide = daAggiungere();
   const forse = carico.voci.filter((v) => v.forse && !v.diversa && !v.tolta).length;
   const daControllare = valide.filter((v) => v.dati.incerti?.length && !v.controllato);
-  const divisione = teatro(ctx.arch).attivo;
+  const gs = gestioni(ctx.arch);
+  const divisione = gs.length > 0;
   const senzaScelta = divisione ? valide.filter((v) => !v.quotaScelta) : [];
   const conta = (q) => valide.filter((v) => v.quotaScelta && v.quota === q).length;
   const fatture = (n) => (n === 1 ? "1 fattura" : `${n} fatture`);
   const riassunto = divisione && valide.length && !senzaScelta.length
     ? `<div class="nota">Riepilogo delle sue scelte: <b>${fatture(conta(0))}</b> della parrocchia (entrano in contabilità per intero),
-        <b>${fatture(conta(100))}</b> del teatro o di altra gestione (non entrano in contabilità), <b>${fatture(conta(50))}</b> al 50% (entra metà).
+        <b>${fatture(conta(100))}</b> tutte di una gestione a parte (vanno nel conto della gestione), <b>${fatture(conta(50))}</b> al 50% (metà fra le uscite della parrocchia).
         Se qualcosa non va, la cambi sopra prima di aggiungere.</div>` : "";
   return `<div class="card evidenza" id="carico"><h3>Fatture lette: controlli e aggiunga</h3>
     ${carico.inLettura ? `<div class="nota">Lettura in corso… (${carico.inLettura} ${carico.inLettura === 1 ? "file" : "file"} ancora da leggere)</div>` : ""}
-    ${carico.voci.filter((v) => !v.tolta).map((v) => vistaVoce(v, divisione)).join("")}
+    ${carico.voci.filter((v) => !v.tolta).map((v) => vistaVoce(v, gs)).join("")}
     ${riassunto}
     <div class="riga-bottoni">
       <button class="btn" data-azione="aggiungi" ${!valide.length || daControllare.length || senzaScelta.length || carico.inLettura ? "disabled" : ""}>${divisione ? "Confermo le scelte: aggiungi" : "Aggiungi"} ${fatture(valide.length)} allo scadenzario</button>
       <button class="btn sec" data-azione="annullaCarico">Annulla</button></div>
     ${forse ? `<p class="hint">${forse === 1 ? "1 fattura sembra un doppione e non verrà aggiunta" : `${forse} fatture sembrano doppioni e non verranno aggiunte`}, a meno che lei dica che è diversa.</p>` : ""}
     ${daControllare.length ? `<p class="hint">Prima di aggiungere, controlli i campi in arancione e spunti "Ho controllato" (${fatture(daControllare.length)}).</p>` : ""}
-    ${senzaScelta.length ? `<p class="hint">Prima di aggiungere, scelga di chi è ogni fattura: della parrocchia, del teatro / altra gestione o al 50% (${senzaScelta.length === 1 ? "manca per 1 fattura" : `mancano ${senzaScelta.length} fatture`}).</p>` : ""}
+    ${senzaScelta.length ? `<p class="hint">Prima di aggiungere, scelga di chi è ogni fattura: della parrocchia, di una gestione a parte o al 50% (${senzaScelta.length === 1 ? "manca per 1 fattura" : `mancano ${senzaScelta.length} fatture`}).</p>` : ""}
   </div>`;
 }
 
-function vistaVoce(v, divisione) {
+function vistaVoce(v, gs) {
+  const divisione = gs.length > 0;
   const titolo = `<div class="riga"><b class="spazio">${esc(v.nomeFile)}</b>
     ${v.errore ? `<span class="pill ko-pill">non letta</span>` : v.doppione ? `<span class="pill presto-pill">doppione</span>` : v.forse && !v.diversa ? `<span class="pill presto-pill">forse doppione</span>` : v.tipo === "pdf" ? `<span class="pill">PDF</span>` : `<span class="pill ok-pill">XML</span>`}
     <button class="btn sec piccolo" data-azione="togliVoce" data-v="${v.id}">Non caricare</button></div>`;
@@ -264,7 +282,7 @@ function vistaVoce(v, divisione) {
       <select id="m-${v.id}" class="${inc.has("modalita") ? "incerto" : ""}" data-cambia="modalitaVoce" data-v="${v.id}">${opzioniModalita(d.rate[0].modalita)}</select></div>`;
   const campi = `<div class="griglia g4">${CAMPI.map(campo).join("")}${rate}${modalita}</div>`;
   const avvisi = (d.avvisi ?? []).map((a) => `<div class="avviso">${esc(a)}</div>`).join("");
-  const servizio = d.servizio?.tipo ? `<div class="nota piccola">Riguarda: <b>${esc(etichettaServizio(d.servizio))}</b>. Divisio ricorda la voce${divisione ? " e la scelta parrocchia / 50% / altra gestione" : ""} per ogni servizio dello stesso fornitore
+  const servizio = d.servizio?.tipo ? `<div class="nota piccola">Riguarda: <b>${esc(etichettaServizio(d.servizio))}</b>. Divisio ricorda la voce${divisione ? " e la scelta parrocchia / gestione a parte / 50%" : ""} per ogni servizio dello stesso fornitore
       (per esempio luce e gas della stessa società), e non scambia per doppioni due bollette di servizi o contatori diversi.</div>` : "";
   const diversa = v.forse && v.diversa ? `<div class="nota piccola">Lei ha indicato che non è un doppione: verrà aggiunta. <a href="#" data-azione="forseDoppione" data-v="${v.id}">Ripensamento: non aggiungerla</a></div>` : "";
   const tipoDoc = diversa + servizio + (d.notaCredito ? `<div class="nota">È una <b>nota di credito</b>: quando la segnerà come rimborsata, la spesa diminuirà.</div>` : "")
@@ -276,14 +294,14 @@ function vistaVoce(v, divisione) {
       <p class="hint"><a href="${v.urlPDF}" target="_blank" rel="noopener">Apri il PDF intero in un'altra scheda</a></p></details>` : "";
   const gestione = divisione ? `<div class="gestione-voce"><label class="campo">Di chi è questa fattura?</label>
       <div class="${v.quotaScelta ? "nota" : "avviso"} piccola">${esc(v.quotaMotivo || "")}${v.quotaRicordata ? " La confermi o la cambi." : ""}</div>
-      ${pulsantiGestione(v.quotaScelta ? v.quota : null, `data-azione="voceGestione" data-v="${v.id}"`)}
-      ${v.quotaScelta ? spiegaGestione(v.quota) : ""}</div>` : "";
+      ${pulsantiGestione(v.quotaScelta ? chiaveScelta(v.quota, v.gestione) : null, `data-azione="voceGestione" data-v="${v.id}"`, gs)}
+      ${v.quotaScelta ? spiegaGestione(chiaveScelta(v.quota, v.gestione), gs) : ""}</div>` : "";
   return `<div class="voce-carico">${titolo}${tipoDoc}${avvisi}${campi}${gestione}${spunta}${pdf}</div>`;
 }
 
 function tabellaScadenze(el, ctx) {
   if (!el.length) return `<p class="hint">${filtro === "dapagare" ? "Nessuna fattura da saldare." : "Nessuna fattura."}</p>`;
-  const t = teatro(ctx.arch);
+  const gs = gestioni(ctx.arch);
   const reg = registraFatture(ctx.arch);
   return `<div class="scorri"><table class="scadenze">
     <tr><th>Scadenza</th><th>Fornitore e fattura</th><th class="n">Importo</th><th>Stato</th></tr>
@@ -293,15 +311,16 @@ function tabellaScadenze(el, ctx) {
       const altra = diAltraGestione(ctx.arch, f);
       const dati = `data-id="${esc(f.id)}" data-n="${rata.n}"`;
       const quando = urgenza === "scaduta" ? `scaduta ${giorniTesto(giorni)}` : urgenza === "senza-data" ? "scadenza da indicare" : urgenza === "pagata" ? "" : `scade ${giorniTesto(giorni)}`;
-      const stato = altra ? `<span class="pill">fuori contabilità</span>`
+      const stato = altra ? `<span class="pill">gestione a parte</span>`
         : pagata ? `<button class="btn piccolo stato stato-saldata" data-azione="tornaDaPagare" ${dati} title="Saldata per errore? Clicchi per rimetterla da saldare">✓ ${saldata(f)}</button>
             <div class="hint piccola">il ${dataIt(rata.pagataIl)}${rata.fuori ? " · fuori contabilità" : daRegistrare(rata) ? "" : " · registrata in contabilità"}</div>
             ${daRegistrare(rata) && reg ? `<div><button class="btn sec piccolo" data-azione="apriPagamento" ${dati}>Registra in contabilità…</button></div>` : ""}`
         : `<button class="btn piccolo stato stato-${colore(x)}" data-azione="salda" ${dati} title="Clicchi quando l'ha pagata">${daSaldare(f)}</button>
             <div class="hint piccola">${quando}</div>`;
       const quota = pagata ? rata.quotaTeatro : f.quotaTeatro;
+      const conto = pagata ? rata.contoTeatro || contoDi(f, gs) : contoDi(f, gs);
       return `<tr class="${urgenza === "scaduta" && !altra ? "riga-scaduta" : ""}"><td class="nowrap">${rata.scadenza ? dataIt(rata.scadenza) : "—"}</td>
-        <td><b>${esc(f.fornitore || "Fornitore?")}</b>${pillaServizio(f)}${t.attivo ? pillaGestione(quota) : ""}<br>
+        <td><b>${esc(f.fornitore || "Fornitore?")}</b>${pillaServizio(f)}${gs.length ? pillaGestione(quota, conto, gs) : ""}<br>
           <span class="hint">${f.notaCredito ? "Nota di credito" : TIPI_DOCUMENTO[f.tipoDoc] && f.tipoDoc !== "TD01" ? TIPI_DOCUMENTO[f.tipoDoc] : "Fattura"} n. ${esc(f.numero)} del ${dataIt(f.data)}${f.rate.length > 1 ? ` · rata ${rata.n} di ${f.rate.length}` : ""}</span>
           ${dettagli(f, rata, ctx)}</td>
         <td class="n ${f.notaCredito ? "pos" : ""}">${f.notaCredito ? "−" : ""}${eur(rata.importo)}</td>
@@ -312,6 +331,8 @@ function tabellaScadenze(el, ctx) {
 function dettagli(f, rata, ctx) {
   const m = ctx.arch.movimento(idMovimento(f, rata.n));
   const nessunaPagata = f.rate.every((r) => r.stato !== PAGATA);
+  const gs = gestioni(ctx.arch);
+  const scelta = sceltaDi(f.quotaTeatro, contoDi(f, gs));
   return `<details data-chiave="fattura-${esc(f.id)}-${rata.n}"><summary>Dettagli</summary>
     <table class="righe"><tr><td>Imponibile</td><td class="n">${eur(f.imponibile)}</td></tr><tr><td>IVA</td><td class="n">${eur(f.iva)}</td></tr>
       <tr class="tot"><td>Totale</td><td class="n">${eur(f.totale)}</td></tr></table>
@@ -327,9 +348,9 @@ function dettagli(f, rata, ctx) {
          <div class="riga-bottoni stretta"><button class="btn pericolo piccolo" data-azione="tornaDaPagare" data-id="${esc(f.id)}" data-n="${rata.n}">Rimetti «${daSaldare(f)}»</button></div>`
       : `<div class="riga stretta"><label class="campo" for="sc-${esc(f.id)}-${rata.n}">Scadenza</label>
            <input id="sc-${esc(f.id)}-${rata.n}" type="date" value="${esc(rata.scadenza)}" style="max-width:200px" data-cambia="scadenza" data-id="${esc(f.id)}" data-n="${rata.n}"></div>
-         ${nessunaPagata && teatro(ctx.arch).attivo ? `<label class="campo">Di chi è questa fattura?</label>
-           ${pulsantiGestione(gestioneValida(f.quotaTeatro) ? f.quotaTeatro : null, `data-azione="cambiaGestione" data-id="${esc(f.id)}"`, true)}
-           ${gestioneValida(f.quotaTeatro) ? spiegaGestione(f.quotaTeatro) : `<p class="hint">Non ancora scelto: Divisio lo chiederà quando la registrerà in contabilità.</p>`}` : ""}
+         ${nessunaPagata && gs.length ? `<label class="campo">Di chi è questa fattura?</label>
+           ${pulsantiGestione(scelta, `data-azione="cambiaGestione" data-id="${esc(f.id)}"`, gs, true)}
+           ${scelta ? spiegaGestione(scelta, gs) : `<p class="hint">Non ancora scelto: Divisio lo chiederà quando la registrerà in contabilità.</p>`}` : ""}
          ${nessunaPagata ? `<div class="riga-bottoni stretta"><button class="btn pericolo piccolo" data-azione="togliFattura" data-id="${esc(f.id)}">Togli dallo scadenzario</button></div>` : ""}`}
   </details>`;
 }
@@ -344,14 +365,14 @@ function apriPagamento(ctx, id, n) {
   const cassa = modalitaInContanti(mod) ? "A02-01-01" : (cs.find((c) => c.codice !== "A02-01-01") ?? cs[0])?.codice ?? "";
   const pagate = ctx.arch.fatture().filter((x) => x.id !== f.id && chiaveFornitore(x) === chiaveFornitore(f) && !diversoServizio(x, f) && x.rate.some((r) => r.stato === PAGATA && r.voce));
   const proposta = proponiVoce(f, { ricordo: ricordo(ctx.arch, f), pagate, contiAttivi: new Set(ctx.arch.contiAttivi().map((c) => c.codice)) });
-  const t = teatro(ctx.arch);
-  const pt = !t.attivo ? null : gestioneValida(f.quotaTeatro)
-    ? { quota: f.quotaTeatro, motivo: `Scelta quando ha caricato la fattura: ${nomeGestione(f.quotaTeatro).toLowerCase()}. La confermi o la cambi.`, chiedi: false }
-    : propostaTeatro(f, { ricordo: ricordo(ctx.arch, f), parole: t.parole });
+  const gs = gestioni(ctx.arch);
+  const pt = !gs.length ? null : gestioneValida(f.quotaTeatro)
+    ? { quota: f.quotaTeatro, conto: contoDi(f, gs), motivo: `Scelta quando ha caricato la fattura: ${nomeScelta(f.quotaTeatro, contoDi(f, gs), gs)}. La confermi o la cambi.`, chiedi: false }
+    : propostaTeatro(f, { ricordo: ricordo(ctx.arch, f), gestioni: gs });
   const oggi = oggiISO();
   const registra = daRegistrare(rata);   // già «Saldata»: ora si registra in contabilità
   pag = { id, n, registra, data: registra ? rata.pagataIl || oggi : oggi, modalita: registra ? rata.modalitaPagamento || mod : mod, cassa, voce: proposta.voce, cerca: "", proposta, pt,
-    quota: pt ? pt.quota ?? 0 : 0, quotaScelta: pt ? !pt.chiedi : true, ricorda: true, errore: "" };
+    quota: pt ? pt.quota ?? 0 : 0, gestione: pt?.conto || "", quotaScelta: pt ? !pt.chiedi : true, ricorda: true, errore: "" };
 }
 
 /** Apre "Segna come pagata" per la prossima fattura con la scritta PAGATA, con la data e la modalità lette dal PDF. */
@@ -373,26 +394,27 @@ const quotaPag = () => (Number(pag.quota) || 0);
 
 function candidatoPagamento(ctx) {
   const f = ctx.arch.fattura(pag.id);
-  const t = teatro(ctx.arch);
-  return { f, pagamento: { data: pag.data, modalita: pag.modalita, cassa: pag.cassa, voce: pag.voce, quotaTeatro: t.attivo ? quotaPag() : 0, fuori: t.attivo && quotaPag() === 100 } };
+  const gs = gestioni(ctx.arch);
+  const quota = gs.length ? quotaPag() : 0;
+  return { f, pagamento: { data: pag.data, modalita: pag.modalita, cassa: pag.cassa, voce: pag.voce, quotaTeatro: quota, contoTeatro: quota ? pag.gestione || gs[0].conto : undefined } };
 }
 
 function vistaPagamento(ctx) {
   const { f, pagamento } = candidatoPagamento(ctx);
   if (!f) { pag = null; return ""; }
   const rata = f.rate.find((r) => r.n === pag.n);
-  const t = teatro(ctx.arch);
+  const gs = gestioni(ctx.arch);
   const nc = f.notaCredito;
   const { parrocchia: parteParrocchia } = dividi(rata.importo, pagamento.quotaTeatro);
-  const serveVoce = !pagamento.fuori && parteParrocchia > 0;
+  const serveVoce = parteParrocchia > 0;
   let anteprima = "";
-  if (pagamento.fuori && pag.quotaScelta) anteprima = `<div class="nota">È del teatro o di un'altra gestione: la fattura sarà segnata pagata, ma <b>in contabilità non verrà registrato nulla</b>.</div>`;
-  else if (pag.cassa && (!serveVoce || pag.voce) && pag.quotaScelta) {
+  if (pag.cassa && (!serveVoce || pag.voce) && pag.quotaScelta) {
     const m = { data: pag.data, descr: descrizione(f, rata), tipo: nc ? "entrata" : "uscita", righe: righePagamento(f, rata, pagamento) };
     const err = verificaMovimento(m, { conti: ctx.arch.conti });
     anteprima = `<p class="hint">Ecco cosa verrà registrato in contabilità:</p>${tabellaRighe(m.righe, ctx.arch)}${err.length ? `<div class="errore">${esc(err[0])}</div>` : ""}`;
   }
-  const pronto = pag.data && pag.quotaScelta && (pagamento.fuori || (pag.cassa && (!serveVoce || pag.voce)));
+  const pronto = pag.data && pag.quotaScelta && pag.cassa && (!serveVoce || pag.voce);
+  const nomeG = nomeScelta(100, pagamento.contoTeatro, gs).replace(/^della /, "");
   const tipiVoce = ["U", "PG", "A", "P"];
   const escludiVoce = (c) => isCassaBanca(c) || tipoDi(c) === "PAT" || tipoDi(c) === "E";
   const p = pag.proposta;
@@ -406,13 +428,13 @@ function vistaPagamento(ctx) {
       <div><label class="campo" for="p-data">${nc ? "Data del rimborso" : "Data del pagamento"}</label><input id="p-data" type="date" value="${esc(pag.data)}" data-cambia="pagData"></div>
       <div><label class="campo" for="p-mod">Come è stata pagata</label><select id="p-mod" data-cambia="pagModalita">${opzioniModalita(pag.modalita)}</select></div>
     </div>
-    ${t.attivo ? `<label class="campo">Di chi è questa fattura?</label>
+    ${gs.length ? `<label class="campo">Di chi è questa fattura?</label>
       ${pag.pt ? `<div class="${pag.pt.chiedi && !pag.quotaScelta ? "avviso" : "nota"}">${esc(pag.pt.motivo)}</div>` : ""}
-      ${pulsantiGestione(pag.quotaScelta ? quotaPag() : null, `data-azione="pagQuota"`)}
-      ${pag.quotaScelta && quotaPag() === 50 ? `<p class="hint">Al 50%: in contabilità entra <b>${eur(parteParrocchia)}</b>, metà del totale di ${eur(rata.importo)} (IVA compresa). L'altra metà non viene registrata.</p>`
-        : pag.quotaScelta ? spiegaGestione(quotaPag()) : ""}` : ""}
-    ${pagamento.fuori ? "" : `<label class="campo">${nc ? "Dove sono arrivati i soldi" : "Da dove sono usciti i soldi"}</label>
-      <div class="scelta">${casse(ctx.arch).map((c) => `<button type="button" class="${c.codice === pag.cassa ? "on sposta" : ""}" data-azione="pagCassa" data-v="${c.codice}">${esc(c.nome)}</button>`).join("")}</div>`}
+      ${pulsantiGestione(pag.quotaScelta ? chiaveScelta(quotaPag(), pagamento.contoTeatro) : null, `data-azione="pagQuota"`, gs)}
+      ${pag.quotaScelta && quotaPag() === 50 ? `<p class="hint">Al 50%: fra le uscite della parrocchia entra <b>${eur(parteParrocchia)}</b>, metà del totale di ${eur(rata.importo)} (IVA compresa). L'altra metà va nel conto della ${esc(nomeG)}.</p>`
+        : pag.quotaScelta ? spiegaGestione(chiaveScelta(quotaPag(), pagamento.contoTeatro), gs) : ""}` : ""}
+    <label class="campo">${nc ? "Dove sono arrivati i soldi" : "Da dove sono usciti i soldi"}</label>
+      <div class="scelta">${casse(ctx.arch).map((c) => `<button type="button" class="${c.codice === pag.cassa ? "on sposta" : ""}" data-azione="pagCassa" data-v="${c.codice}">${esc(c.nome)}</button>`).join("")}</div>
     ${serveVoce ? `<label class="campo" for="p-voce">Voce di spesa</label>
       ${p.livello !== "nessuno" ? `<div class="ok">Proposta: <b>${esc(ctx.arch.nomeConto(p.voce))}</b> <span class="codice">${p.voce}</span> – ${esc(p.motivo)} La confermi o ne scelga un'altra.</div>`
         : `<div class="avviso">${esc(p.motivo)}</div>`}
@@ -423,8 +445,8 @@ function vistaPagamento(ctx) {
       Ricorda questa scelta per ${esc(f.fornitore || "questo fornitore")}: la prossima volta Divisio la proporrà già</label>
     ${pag.errore ? `<div class="errore">${esc(pag.errore)}</div>` : ""}
     <div class="riga-bottoni"><button class="btn" data-azione="confermaPagamento" ${pronto ? "" : "disabled"}>${pag.registra
-        ? (pagamento.fuori ? "Conferma: non va in contabilità" : "Conferma: registra in contabilità")
-        : pagamento.fuori ? "Conferma: segna pagata (senza registrare)" : nc ? "Conferma: segna rimborsata e registra" : "Conferma: segna pagata e registra"}</button>
+        ? "Conferma: registra in contabilità"
+        : nc ? "Conferma: segna rimborsata e registra" : "Conferma: segna pagata e registra"}</button>
       <button class="btn sec" data-azione="annullaPagamento">${pag.registra ? "Non registrare" : "Annulla"}</button></div>
   </div>`;
 }
@@ -433,16 +455,16 @@ function vistaFornitori(arch) {
   const ricordati = arch.impostazioniCon("fornitore:");
   const modelli = arch.impostazioniCon("modello-pdf:");
   if (!ricordati.length && !modelli.length) return "";
-  const t = teatro(arch);
+  const gs = gestioni(arch);
   const pdf = modelli.length ? `<p class="hint" style="margin-top:16px">Fatture PDF: Divisio ricorda dove questi fornitori scrivono i loro dati
       (nome, partita IVA, numero, date, importi, come corretti da lei) e li riconosce dalla partita IVA, dall'IBAN, dall'e-mail o dal sito.</p>
     <table>${modelli.sort((a, b) => String(a.valore.nome).localeCompare(String(b.valore.nome))).map((i) => `<tr><td>${esc(i.valore.nome)}</td>
       <td class="hint">${i.valore.piva ? `P. IVA ${esc(i.valore.piva)} · ` : ""}${i.valore.volte === 1 ? "1 fattura" : `${i.valore.volte} fatture`}</td>
       <td class="n"><button class="btn sec piccolo" data-azione="dimentica" data-chiave="${esc(i.chiave)}">Dimentica</button></td></tr>`).join("")}</table>` : "";
   return `<div class="card"><details data-chiave="fornitori"><summary>Fornitori ricordati (${Math.max(ricordati.length, modelli.length)})</summary>
-    ${ricordati.length ? `<p class="hint">Per questi fornitori Divisio propone già la voce${t.attivo ? " e la scelta parrocchia / 50% / altra gestione" : ""} dell'ultima volta.</p>` : ""}
+    ${ricordati.length ? `<p class="hint">Per questi fornitori Divisio propone già la voce${gs.length ? " e la scelta parrocchia / gestione a parte / 50%" : ""} dell'ultima volta.</p>` : ""}
     <table>${ricordati.sort((a, b) => String(a.valore.nome).localeCompare(String(b.valore.nome))).map((i) => `<tr><td>${esc(i.valore.nome)}</td>
-      <td>${Object.keys(i.valore.servizi ?? {}).length ? Object.values(i.valore.servizi).map((x) => `<div><span class="hint">${esc(x.nome)}:</span> ${sceltaRicordata(x, arch, t)}</div>`).join("") : sceltaRicordata(i.valore, arch, t)}</td>
+      <td>${Object.keys(i.valore.servizi ?? {}).length ? Object.values(i.valore.servizi).map((x) => `<div><span class="hint">${esc(x.nome)}:</span> ${sceltaRicordata(x, arch, gs)}</div>`).join("") : sceltaRicordata(i.valore, arch, gs)}</td>
       <td class="n"><button class="btn sec piccolo" data-azione="dimentica" data-chiave="${esc(i.chiave)}">Dimentica</button></td></tr>`).join("")}</table>
     ${pdf}
   </details></div>`;
@@ -470,7 +492,7 @@ function vistaAzzera(ctx) {
   </div>`;
 }
 
-const sceltaRicordata = (x, arch, t) => `${x.voce ? `${esc(arch.nomeConto(x.voce))} <span class="codice">${x.voce}</span>` : t.attivo && gestioneValida(x.quotaTeatro) ? esc(nomeGestione(x.quotaTeatro)) : "—"}${t.attivo ? pillaGestione(x.quotaTeatro) : ""}`;
+const sceltaRicordata = (x, arch, gs) => `${x.voce ? `${esc(arch.nomeConto(x.voce))} <span class="codice">${x.voce}</span>` : gs.length && gestioneValida(x.quotaTeatro) ? esc(nomeScelta(x.quotaTeatro, contoDi(x, gs), gs)) : "—"}${gs.length ? pillaGestione(x.quotaTeatro, contoDi(x, gs), gs) : ""}`;
 
 /* ---------- trascinamento dei file ---------- */
 export function dopo(ctx) {
@@ -559,7 +581,7 @@ export const azioni = {
       if (![d.imponibile, d.iva, d.totale].every((x) => Number.isInteger(x)) || d.totale <= 0) { toast(`${nome}: controlli gli importi`); return; }
       if (d.rate.some((r) => !(r.importo > 0))) { toast(`${nome}: l'importo da pagare deve essere maggiore di zero`); return; }
     }
-    const divisione = teatro(ctx.arch).attivo;
+    const divisione = divisa(ctx.arch);
     if (divisione && valide.some((v) => !v.quotaScelta)) { toast("Scelga di chi è ogni fattura"); return; }
     el.disabled = true;
     const fatture = valide.map((v) => {
@@ -567,13 +589,13 @@ export const azioni = {
       let f = nuovaFattura({ ...dati, avvisi: (dati.avvisi ?? []).filter((a) => !/scansione|scriva lei|controlli|proporrà|«Saldata»/i.test(a)) }, { origine: v.tipo === "pdf" ? "pdf" : "xml", nomeFile: v.nomeFile });
       // scritta "PAGATA" sul PDF: la fattura entra già «Saldata» (si rimette «Da saldare» con un clic)
       if (pagata?.data && f.rate.length === 1) f = segnaSaldata(f, 1, { data: pagata.data, modalita: pagata.modalita });
-      return divisione ? { ...f, quotaTeatro: v.quota } : f;
+      return divisione ? { ...f, quotaTeatro: v.quota, gestione: v.quota ? v.gestione : "" } : f;
     });
     // la scelta parrocchia / 50% / altra gestione viene ricordata per ogni fornitore
     const ricordi = new Map();
     if (divisione) for (const f of fatture) {
       const prima = ricordi.get(chiaveFornitore(f)) ?? ricordoSalvato(ctx.arch, f);
-      ricordi.set(chiaveFornitore(f), ricordoAggiornato(prima, f, { quotaTeatro: f.quotaTeatro }));
+      ricordi.set(chiaveFornitore(f), ricordoAggiornato(prima, f, { quotaTeatro: f.quotaTeatro, gestione: f.gestione }));
     }
     // per i PDF: Divisio impara dove stanno i dati di quel fornitore (con le correzioni fatte qui), per leggerli da solo la volta dopo
     const modelli = new Map();
@@ -592,7 +614,7 @@ export const azioni = {
     carico = null;
     filtro = "dapagare";
     const altre = fatture.filter((f) => divisione && f.quotaTeatro === 100).length;
-    toast(`${fatture.length === 1 ? "1 fattura aggiunta" : `${fatture.length} fatture aggiunte`} ✓${timbrate.length ? ` (${timbrate.length === 1 ? "1 già saldata" : `${timbrate.length} già saldate`}: sul PDF c'è scritto PAGATA)` : ""}${altre ? ` (${altre} del teatro o di altra gestione: fuori contabilità)` : ""}${saltate ? ` (${saltate} ${saltate === 1 ? "doppione saltato" : "doppioni saltati"})` : ""}`);
+    toast(`${fatture.length === 1 ? "1 fattura aggiunta" : `${fatture.length} fatture aggiunte`} ✓${timbrate.length ? ` (${timbrate.length === 1 ? "1 già saldata" : `${timbrate.length} già saldate`}: sul PDF c'è scritto PAGATA)` : ""}${altre ? ` (${altre} di una gestione a parte)` : ""}${saltate ? ` (${saltate} ${saltate === 1 ? "doppione saltato" : "doppioni saltati"})` : ""}`);
     prossimaDellaCoda(ctx);
     ctx.aggiorna();
   },
@@ -610,18 +632,20 @@ export const azioni = {
   annullaPagamento(el, ev, ctx) { pag = null; prossimaDellaCoda(ctx); ctx.aggiorna(); },
   saltaCoda(el, ev, ctx) { coda = []; pag = null; ctx.aggiorna(); },
   pagCassa(el, ev, ctx) { pag.cassa = el.dataset.v; ctx.aggiorna(); },
-  pagQuota(el, ev, ctx) { pag.quotaScelta = true; pag.quota = Number(el.dataset.q); ctx.aggiorna(); },
+  pagQuota(el, ev, ctx) { const k = leggiChiave(el.dataset.k); Object.assign(pag, { quotaScelta: true, quota: k.quota, gestione: k.conto }); ctx.aggiorna(); },
   voceGestione(el, ev, ctx) {
     const v = voce(el);
-    Object.assign(v, { quota: Number(el.dataset.q), quotaScelta: true, quotaRicordata: false, quotaMotivo: "Scelta da lei." });
+    const k = leggiChiave(el.dataset.k);
+    Object.assign(v, { quota: k.quota, gestione: k.conto, quotaScelta: true, quotaRicordata: false, quotaMotivo: "Scelta da lei." });
     ctx.aggiorna();
   },
   async cambiaGestione(el, ev, ctx) {
     const f = ctx.arch.fattura(el.dataset.id);
     if (!f) return;
-    const q = Number(el.dataset.q);
-    await ctx.arch.salvaInsieme({ fatture: [{ ...f, quotaTeatro: q }], impostazioni: [daRicordare(ctx.arch, f, { quotaTeatro: q })], etichetta: `Fattura ${f.fornitore} n. ${f.numero}: ${nomeGestione(q).toLowerCase()}` });
-    toast(`${nomeGestione(q)} ✓${q === 100 ? " (non entra in contabilità)" : ""}`);
+    const { quota: q, conto } = leggiChiave(el.dataset.k);
+    const nome = nomeScelta(q, conto, gestioni(ctx.arch));
+    await ctx.arch.salvaInsieme({ fatture: [{ ...f, quotaTeatro: q, gestione: conto }], impostazioni: [daRicordare(ctx.arch, f, { quotaTeatro: q, gestione: conto })], etichetta: `Fattura ${f.fornitore} n. ${f.numero}: ${nome}` });
+    toast(`Fattura ${nome} ✓`);
     ctx.aggiorna();
   },
   async confermaPagamento(el, ev, ctx) {
@@ -633,9 +657,10 @@ export const azioni = {
       if (err.length) { pag.errore = err[0]; ctx.aggiorna(); return; }
     }
     el.disabled = true;
-    const divisione = teatro(ctx.arch).attivo;
-    const impostazioni = pag.ricorda ? [daRicordare(ctx.arch, f, { voce: pagamento.voce || ricordo(ctx.arch, f)?.voce || undefined, ...(divisione ? { quotaTeatro: pagamento.quotaTeatro } : {}) })] : [];
-    await ctx.arch.salvaInsieme({ fatture: [divisione ? { ...esito.fattura, quotaTeatro: pagamento.quotaTeatro } : esito.fattura], movimenti: esito.movimento ? [esito.movimento] : [], impostazioni,
+    const divisione = divisa(ctx.arch);
+    const scelta = { quotaTeatro: pagamento.quotaTeatro, gestione: pagamento.quotaTeatro ? pagamento.contoTeatro : "" };
+    const impostazioni = pag.ricorda ? [daRicordare(ctx.arch, f, { voce: pagamento.voce || ricordo(ctx.arch, f)?.voce || undefined, ...(divisione ? scelta : {}) })] : [];
+    await ctx.arch.salvaInsieme({ fatture: [divisione ? { ...esito.fattura, ...scelta } : esito.fattura], movimenti: esito.movimento ? [esito.movimento] : [], impostazioni,
       etichetta: `Fattura ${f.fornitore} n. ${f.numero} registrata in contabilità` });
     const anno = pagamento.data.slice(0, 4);
     toast(esito.movimento ? `${pag.registra ? "Registrata" : "Pagata e registrata"} in contabilità ✓${anno !== String(ctx.anno) ? ` (nell'anno ${anno})` : ""}` : "Segnata come pagata ✓ (nessuna registrazione)");

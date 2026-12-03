@@ -256,6 +256,13 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
       await db.scriviInsieme(conn, scr);
       for (const [tab, righe] of Object.entries(scr)) for (const r of righe) stato[tab].set(chiaveDi(tab, r), r);
       annullabili.pop();
+      // Il record ora è com'era dopo l'operazione precedente (con una data nuova): quella operazione resta annullabile.
+      for (const c of primo.values()) {
+        const scritto = stato[c.tab].get(c.chiave);
+        for (const prec of annullabili) for (const c2 of prec.cambi) {
+          if (c2.tab === c.tab && c2.chiave === c.chiave && c.prima && c2.dopo?.modificatoIl === c.prima.modificatoIl) c2.dopo = scritto;
+        }
+      }
       avvisa();
       return { ok: true, etichetta: u.etichetta };
     },

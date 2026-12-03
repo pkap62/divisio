@@ -11,6 +11,8 @@ import { primoAnnoUNIO } from "./unio.js";
 import { oggiISO } from "./util.js";
 import { problemi as problemiFatture, elencoScadenze } from "./fatture.js";
 import { riepilogo as riepilogoFatture } from "../dominio/scadenzario.js";
+import { gestioni } from "./fatture.js";
+import { situazioneGestione } from "../dominio/gestioni.js";
 
 // Indice delle funzioni principali. solo: true = cosa che UNIO non fa.
 const FUNZIONI = [
@@ -104,9 +106,23 @@ export function vista({ arch, anno }) {
         : `<div class="ok">✓ Copia di sicurezza fatta ${giorni === 0 ? "oggi" : giorni === 1 ? "ieri" : `${giorni} giorni fa`}</div>`}
     </div>
   </div>
+  ${vistaGestioni(arch, anno, tutti)}
   <div class="card"><h3>Ultimi movimenti</h3>${tabellaMovimenti(ultimi, arch)}
     <p class="piede"><a href="#" data-azione="vai" data-pagina="movimenti">Vedi tutti i movimenti →</a> ·
     <a href="#" data-azione="vai" data-pagina="rendiconto">Vedi il Rendiconto →</a></p></div>`;
+}
+
+/** Gestioni a parte (teatro, campi scuola…): a che punto sono, senza registrare niente. */
+function vistaGestioni(arch, anno, tutti) {
+  const gs = gestioni(arch);
+  if (!gs.length) return "";
+  const righe = gs.map((g) => ({ g, s: situazioneGestione(tutti, anno, g.conto) }));
+  return `<div class="card"><h3>Gestioni a parte: il ${anno} finora</h3>
+    <div class="scorri"><table><tr><th>Gestione</th><th class="n">Incassi</th><th class="n">Spese</th><th class="n">Differenza</th><th></th></tr>
+    ${righe.map(({ g, s }) => `<tr><td>${esc(g.nome)}</td><td class="n pos">${eur(s.incassi)}</td><td class="n neg">${eur(s.spese)}</td>
+      <td class="n"><b>${eur(s.differenza)}</b></td><td class="hint">${s.chiusura ? "✓ differenza registrata" : ""}</td></tr>`).join("")}</table></div>
+    <p class="hint">Solo da vedere: queste cifre non sono entrate né uscite della parrocchia. A fine anno la differenza fra ricavi e costi
+      si registra nella pagina <a href="#" data-azione="vai" data-pagina="rendiconto">Rendiconto</a>, una volta sola.</p></div>`;
 }
 
 export const azioni = {

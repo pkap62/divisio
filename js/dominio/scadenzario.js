@@ -13,21 +13,17 @@ import { nomeModalita } from "./fatture.js";
 
 export const DA_PAGARE = "da pagare";
 export const PAGATA = "pagata";
-export const CONTO_TEATRO = "P02-05-04";   // Debiti diversi – Gestione teatro: solo per i pagamenti registrati prima della versione 0.8
+import { CONTO_TEATRO } from "./gestioni.js";
+export { CONTO_TEATRO };   // conto della gestione quando non è indicato (dati di prima della 0.16): Gestione teatro
 
 /**
- * Divisione delle fatture (funzione facoltativa, spenta all'inizio). Tre scelte; quota = parte che NON è della parrocchia:
- *   0   della parrocchia               → entra tutta in contabilità
- *   100 del teatro o di altra gestione → non entra in contabilità
- *   50  al 50%                         → metà del totale (IVA compresa) entra in contabilità, l'altra metà no
+ * Gestioni a parte (funzione facoltativa, spenta all'inizio; vedi dominio/gestioni.js). quota = parte che NON è della parrocchia:
+ *   0   della parrocchia     → tutta fra le uscite
+ *   100 della gestione       → tutta nel conto della gestione (contoTeatro): non è un'uscita della parrocchia
+ *   50  al 50%               → metà (IVA compresa) fra le uscite, l'altra metà nel conto della gestione
+ * Le rate pagate fra la 0.8 e la 0.15 (contoTeatro "") restano come erano: la parte della gestione non registrata.
  */
-export const GESTIONI = [
-  { quota: 0, nome: "Della parrocchia", spiega: "entra tutta in contabilità" },
-  { quota: 100, nome: "Del teatro o di altra gestione", spiega: "non entra in contabilità" },
-  { quota: 50, nome: "Al 50%", spiega: "metà dell'importo (IVA compresa) entra in contabilità" },
-];
 export const gestioneValida = (q) => q === 0 || q === 50 || q === 100;
-export const nomeGestione = (q) => GESTIONI.find((g) => g.quota === q)?.nome ?? `Altra gestione ${q}%`;
 
 const dataIt = (d) => (d ? d.split("-").reverse().join("/") : "");
 const giorniTra = (da, a) => Math.round((Date.UTC(...a.split("-").map((x, i) => (i === 1 ? x - 1 : +x))) - Date.UTC(...da.split("-").map((x, i) => (i === 1 ? x - 1 : +x)))) / 864e5);
@@ -59,11 +55,11 @@ export function dividi(importo, quotaTeatro = 0) {
 
 /**
  * Righe in partita doppia del pagamento di una rata.
- *  fattura:        Dare voce / Avere cassa o banca. Al 50%: solo la metà della parrocchia.
+ *  fattura:        Dare voce / Avere cassa o banca. Parte del teatro (al 50% o tutta): Dare conto Gestione teatro.
  *  nota di credito (rimborso): l'opposto, così la spesa diminuisce.
- *  Solo per i pagamenti registrati prima della 0.8 (contoTeatro indicato): la parte del teatro andava su quel conto.
+ *  contoTeatro "" (solo rate pagate fra la 0.8 e la 0.15): la parte del teatro non si registrava.
  */
-export function righePagamento(f, rata, { cassa, voce, quotaTeatro = 0, contoTeatro = "" }) {
+export function righePagamento(f, rata, { cassa, voce, quotaTeatro = 0, contoTeatro = CONTO_TEATRO }) {
   const { teatro, parrocchia } = dividi(rata.importo, quotaTeatro);
   if (!teatro) return scritturaSemplice({ tipo: f.notaCredito ? "entrata" : "uscita", importo: rata.importo, voce, cassa });
   if (!contoTeatro) return scritturaSemplice({ tipo: f.notaCredito ? "entrata" : "uscita", importo: parrocchia, voce, cassa });
@@ -78,8 +74,7 @@ export function righePagamento(f, rata, { cassa, voce, quotaTeatro = 0, contoTea
 
 /**
  * Segna pagata la rata n. pagamento = {data, modalita, cassa, voce, quotaTeatro, contoTeatro, fuori}
- * fuori = true (o quota 100: del teatro o di altra gestione) → nessuna registrazione.
- * quota 50: si registra solo la metà della parrocchia.
+ * fuori = true → nessuna registrazione (solo rate vecchie). La parte del teatro va nel conto Gestione teatro.
  * Restituisce {fattura, movimento} (movimento = null se fuori dalla contabilità).
  */
 export function segnaPagata(f, n, pagamento) {
@@ -88,7 +83,7 @@ export function segnaPagata(f, n, pagamento) {
   if (rata.stato === PAGATA) throw new Error("Questa rata è già segnata come pagata.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(pagamento.data ?? "")) throw new Error("Manca la data del pagamento.");
   const quota = Math.min(100, Math.max(0, Number(pagamento.quotaTeatro) || 0));
-  const contoTeatro = pagamento.contoTeatro || "";
+  const contoTeatro = pagamento.contoTeatro ?? CONTO_TEATRO;
   const fuori = Boolean(pagamento.fuori) || (quota >= 100 && !contoTeatro);
   if (!fuori && !pagamento.cassa) throw new Error("Indichi la cassa o la banca da cui è stata pagata.");
   if (!fuori && dividi(rata.importo, pagamento.quotaTeatro).parrocchia && !pagamento.voce) throw new Error("Scelga la voce di spesa.");

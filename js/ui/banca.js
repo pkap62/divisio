@@ -3,8 +3,9 @@
 // togliere singoli movimenti e, anche dopo, togliere un'intera importazione.
 
 import { tabellaDaTesto, testoDelFile, leggiEstratto, impronta, CAMPI, saldoFinale } from "../dominio/estrattoConto.js";
-import { preparaRighe, completa, aggiornaStato, movimentoProposta, importoRegistrato, fuoriContabilita, datiBanca, modalitaDaTesto, ricorda, importazioni, maiuscole, CASSA_CONTANTI } from "../dominio/banca.js";
-import { segnaPagata, tornaDaPagare, GESTIONI, nomeGestione } from "../dominio/scadenzario.js";
+import { preparaRighe, completa, aggiornaStato, movimentoProposta, datiBanca, modalitaDaTesto, ricorda, importazioni, maiuscole, CASSA_CONTANTI } from "../dominio/banca.js";
+import { segnaPagata, tornaDaPagare } from "../dominio/scadenzario.js";
+import { scelteGestione, chiaveScelta, leggiChiave, nomeScelta } from "../dominio/gestioni.js";
 import { chiaveFornitore } from "../dominio/fatture.js";
 import { ricordoAggiornato } from "../dominio/servizi.js";
 import { verificaMovimento } from "../dominio/scritture.js";
@@ -12,7 +13,7 @@ import { movimentiAnno, totaliPerConto, saldo } from "../dominio/saldi.js";
 import { isCassaBanca, casseInOrdine, tipoDi } from "../dominio/piano.js";
 import { nuovoId } from "../dominio/unione.js";
 import { esc, eur, dataIt, oggiISO, opzioniConti, toast, $ } from "./util.js";
-import { teatro, fattureDellaParrocchia } from "./fatture.js";
+import { gestioni } from "./fatture.js";
 
 let imp = null;   // importazione in corso: { nomeFile, tabella, lettura, colonne, riga, cassa, righe, filtro, ricorda, errore }
 
@@ -68,18 +69,18 @@ async function carica(file, ctx) {
 function prepara(ctx) {
   const { arch } = ctx;
   if (!imp?.lettura?.ok || !imp.cassa) { if (imp) imp.righe = []; return; }
-  const t = teatro(arch);
+  const gs = gestioni(arch);
   const memorie = new Map(arch.impostazioniCon("banca:").map((i) => [i.chiave, i.valore]));
-  const fornitori = new Map(arch.impostazioniCon("fornitore:").map((i) => [i.chiave, { chiave: i.chiave, nome: i.valore.nome, voce: i.valore.voce, quotaTeatro: t.attivo ? i.valore.quotaTeatro : 0, valore: i.valore }]));
+  const fornitori = new Map(arch.impostazioniCon("fornitore:").map((i) => [i.chiave, { chiave: i.chiave, nome: i.valore.nome, voce: i.valore.voce, quotaTeatro: gs.length ? i.valore.quotaTeatro : 0, gestione: i.valore.gestione || "", valore: i.valore }]));
   for (const f of arch.fatture()) {   // fornitori di fatture già pagate, anche se non "ricordati"
     const k = chiaveFornitore(f);
     const voce = f.rate.find((r) => r.voce)?.voce;
     if (!fornitori.has(k) && voce) fornitori.set(k, { chiave: k, nome: f.fornitore, voce, quotaTeatro: 0 });
   }
   imp.righe = preparaRighe(imp.lettura.righe, {
-    cassa: imp.cassa, movimenti: arch.movimenti(), fatture: fattureDellaParrocchia(arch), memorie, fornitori: [...fornitori.values()],
+    cassa: imp.cassa, movimenti: arch.movimenti(), fatture: arch.fatture(), memorie, fornitori: [...fornitori.values()],
     contiAttivi: new Set(arch.contiAttivi().map((c) => c.codice)), casse: casse(arch).map((c) => c.codice),
-  }).map((p) => ({ ...p, quotaTeatro: t.attivo ? p.quotaTeatro : 0 }));
+  }).map((p) => ({ ...p, quotaTeatro: gs.length ? p.quotaTeatro : 0 }));
 }
 
 /* ---------- viste ---------- */
@@ -177,7 +178,7 @@ const PILLE = { ricordato: ["ok-pill", "ricordato"], fornitore: ["ok-pill", "for
 
 function rigaHTML(p, ctx) {
   const { arch } = ctx;
-  const t = teatro(arch);
+  const gs = gestioni(arch);
   const id = esc(p.id);
   const nome = p.controparte?.nome ? maiuscole(p.controparte.nome) : "";
   let come = "";
@@ -188,14 +189,14 @@ function rigaHTML(p, ctx) {
     const f = arch.fattura(p.fattura.id);
     come = `<div class="ok piccola">${esc(p.motivo)}</div>
       <label class="spunta-riga piccola"><input type="checkbox" checked data-cambia="usaFattura" data-r="${id}"> Segna pagata la fattura${f?.rate.length > 1 ? ` (rata ${p.fattura.n})` : ""} e registra l'uscita</label>
-      ${selettoreVoce(p, ctx)}${t.attivo ? selettoreTeatro(p) : ""}`;
+      ${p.quotaTeatro >= 100 ? "" : selettoreVoce(p, ctx)}${gs.length ? selettoreTeatro(p, gs) : ""}`;
   } else {
     const segno = p.importo > 0;
     come = `<select class="piccolo" data-cambia="tipo" data-r="${id}" aria-label="Tipo di movimento">
         <option value="${segno ? "entrata" : "uscita"}" ${p.tipo !== "spostamento" ? "selected" : ""}>${segno ? "Entrata" : "Uscita"}</option>
         <option value="spostamento" ${p.tipo === "spostamento" ? "selected" : ""}>${segno ? "Soldi arrivati da un'altra cassa" : "Soldi passati a un'altra cassa"}</option></select>
-      ${p.tipo === "spostamento" ? selettoreAltra(p, ctx) : selettoreVoce(p, ctx)}
-      ${t.attivo && p.tipo === "uscita" ? selettoreTeatro(p) : ""}
+      ${p.tipo === "spostamento" ? selettoreAltra(p, ctx) : p.quotaTeatro >= 100 ? "" : selettoreVoce(p, ctx)}
+      ${gs.length && p.tipo !== "spostamento" ? selettoreTeatro(p, gs) : ""}
       ${p.fattura ? `<p class="hint">Divisio pensava fosse il pagamento di una fattura: <a href="#" data-azione="rimettiFattura" data-r="${id}">rimetti</a>.</p>` : ""}`;
   }
   const [classe, testo] = PILLE[p.livello] ?? PILLE.nessuno;
@@ -224,11 +225,15 @@ function selettoreAltra(p, ctx) {
     ${altre.map((c) => `<option value="${c.codice}" ${c.codice === p.altra ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select>`;
 }
 
-function selettoreTeatro(p) {
+/** Di chi è il movimento: della parrocchia o di una gestione a parte (per le uscite anche al 50%). */
+function selettoreTeatro(p, gs) {
   const q = Number(p.quotaTeatro) || 0;
-  const valori = GESTIONI.map((g) => [g.quota, g.quota === 50 ? "Al 50% (in contabilità metà)" : g.quota === 100 ? "Del teatro o di altra gestione (non si registra)" : g.nome]);
-  if (!valori.some(([v]) => v === q)) valori.push([q, nomeGestione(q)]);
-  return `<select class="piccolo" data-cambia="quota" data-r="${esc(p.id)}" aria-label="Di chi è la spesa">${valori.map(([v, n]) => `<option value="${v}" ${v === q ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+  const scelta = chiaveScelta(q, q ? p.gestione || gs[0].conto : "");
+  const entrata = p.importo > 0;
+  const valori = scelteGestione(gs).filter((g) => !entrata || g.quota !== 50)
+    .map((g) => [chiaveScelta(g.quota, g.conto), g.quota ? g.nome : entrata ? "Entrata della parrocchia" : "Spesa della parrocchia"]);
+  if (!valori.some(([k]) => k === scelta)) valori.push([scelta, nomeScelta(q, p.gestione, gs)]);
+  return `<select class="piccolo" data-cambia="quota" data-r="${esc(p.id)}" aria-label="Di chi è">${valori.map(([k, n]) => `<option value="${k}" ${k === scelta ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 }
 
 /** Totali, controllo del saldo e pulsanti finali. */
@@ -236,18 +241,15 @@ function riepilogoHTML(ctx) {
   const { arch } = ctx;
   const scelte = imp.righe.filter((p) => p.includi);
   const mancano = scelte.filter((p) => !completa(p));
-  const somma = (fn) => scelte.filter(fn).reduce((s, p) => s + Math.abs(importoRegistrato(p)), 0);
-  // divisione delle fatture: parti del teatro o di altre gestioni che non entrano in contabilità
-  const fuori = scelte.filter((p) => importoRegistrato(p) !== p.importo);
-  const nonRegistrato = fuori.reduce((s, p) => s + Math.abs(p.importo - importoRegistrato(p)), 0);
-  const daRegistrare = scelte.filter((p) => importoRegistrato(p) !== 0).length;
+  const somma = (fn) => scelte.filter(fn).reduce((s, p) => s + Math.abs(p.importo), 0);
+  const daRegistrare = scelte.length;
   const fatture = scelte.filter((p) => p.stato === "fattura" && p.usaFattura).length;
   const esclusi = imp.righe.length - scelte.length;
   const nomeBanca = arch.nomeConto(imp.cassa);
   // saldo della banca in Divisio dopo la registrazione, alla data dell'ultimo movimento del file
   const ultima = imp.righe.map((p) => p.data).sort().at(-1);
   const anno = ultima.slice(0, 4);
-  const nuovi = scelte.filter((p) => p.data.slice(0, 4) === anno).map((p) => ({ data: p.data, righe: [{ conto: imp.cassa, dare: Math.max(0, importoRegistrato(p)), avere: Math.max(0, -importoRegistrato(p)) }] }));
+  const nuovi = scelte.filter((p) => p.data.slice(0, 4) === anno).map((p) => ({ data: p.data, righe: [{ conto: imp.cassa, dare: Math.max(0, p.importo), avere: Math.max(0, -p.importo) }] }));
   const prima = movimentiAnno(arch.movimenti(), anno).filter((m) => m.data <= ultima);
   const dopo = saldo(imp.cassa, totaliPerConto([...prima, ...nuovi.filter((m) => m.data <= ultima)]));
   const sf = saldoFinale(imp.lettura.righe);
@@ -265,8 +267,6 @@ function riepilogoHTML(ctx) {
     <p>Verranno registrati <b>${n_(daRegistrare, "movimento", "movimenti")}</b>: entrate ${eur(somma((p) => p.importo > 0 && p.tipo !== "spostamento"))},
       uscite ${eur(somma((p) => p.importo < 0 && p.tipo !== "spostamento"))}, spostamenti tra casse ${eur(somma((p) => p.tipo === "spostamento"))}${fatture ? `; ${n_(fatture, "fattura segnata pagata", "fatture segnate pagate")}` : ""}.
       ${esclusi ? `Non registrati: ${esclusi}.` : ""}</p>
-    ${nonRegistrato ? `<div class="nota">${eur(nonRegistrato)} di uscite non entrano in contabilità perché sono la parte del teatro o di altre gestioni
-      (fatture al 50% o di altra gestione, ${n_(fuori.length, "movimento", "movimenti")}). Per questo il saldo di Divisio sarà diverso da quello della banca di questa cifra.</div>` : ""}
     ${controllo}
     ${mancano.length ? `<div class="avviso">Manca la voce per ${n_(mancano.length, "movimento", "movimenti")}: la scelga oppure tolga la spunta. <a href="#" data-azione="filtro" data-v="da-completare">Mostrali</a></div>` : ""}
     <label class="spunta-riga"><input type="checkbox" class="spunta-grande" data-cambia="ricorda" ${imp.ricorda ? "checked" : ""}>
@@ -370,7 +370,7 @@ export const cambia = {
   tipo(el, ev, ctx) { const p = riga(el); p.tipo = el.value; if (p.tipo === "spostamento") p.voce = ""; else p.altra = ""; dopoScelta(p, ctx); },
   voce(el, ev, ctx) { const p = riga(el); p.voce = el.value; if (p.stato === "fattura") { Object.assign(p, aggiornaStato(p)); ridisegnaRighe(ctx, [p.id]); return; } dopoScelta(p, ctx); },
   altra(el, ev, ctx) { const p = riga(el); p.altra = el.value; dopoScelta(p, ctx); },
-  quota(el, ev, ctx) { const p = riga(el); p.quotaTeatro = Number(el.value) || 0; if (p.stato === "fattura") { ridisegnaRighe(ctx, [p.id]); return; } dopoScelta(p, ctx); },
+  quota(el, ev, ctx) { const p = riga(el); const k = leggiChiave(el.value); Object.assign(p, { quotaTeatro: k.quota, gestione: k.conto }); if (p.stato === "fattura") { ridisegnaRighe(ctx, [p.id]); return; } dopoScelta(p, ctx); },
   usaFattura(el, ev, ctx) {
     const p = riga(el);
     p.usaFattura = el.checked;
@@ -408,7 +408,7 @@ export const azioni = {
     const { arch } = ctx;
     const scelte = imp.righe.filter((p) => p.includi);
     if (scelte.some((p) => !completa(p))) { toast("Mancano alcune voci"); return; }
-    const t = teatro(arch);
+    const gs = gestioni(arch);
     const importazione = { id: nuovoId(), file: imp.nomeFile, il: new Date().toISOString() };
     const movimenti = [], fatture = new Map(), memorie = new Map(), fornitori = new Map();
     const oggi = oggiISO();
@@ -421,13 +421,14 @@ export const azioni = {
         let esito;
         // una rata già «Saldata» nello scadenzario (senza registrazione) si registra ora, con questo movimento della banca
         const base = rata.senzaRegistrazione ? tornaDaPagare(f, p.fattura.n).fattura : f;
-        try { esito = segnaPagata(base, p.fattura.n, { data: p.data, modalita: modalitaDaTesto(p.descrizione) || rata.modalita, cassa: imp.cassa, voce: p.voce, quotaTeatro: t.attivo ? p.quotaTeatro : 0 }); }
+        try { esito = segnaPagata(base, p.fattura.n, { data: p.data, modalita: modalitaDaTesto(p.descrizione) || rata.modalita, cassa: imp.cassa, voce: p.voce, quotaTeatro: gs.length ? p.quotaTeatro : 0, contoTeatro: p.gestione || gs[0]?.conto }); }
         catch (e) { toast(`${dataIt(p.data)}: ${e.message}`); return; }
-        fatture.set(f.id, t.attivo ? { ...esito.fattura, quotaTeatro: p.quotaTeatro } : esito.fattura);
-        m = esito.movimento ? { ...esito.movimento, banca: datiBanca(p, imp.cassa, importazione) } : null;   // null: del teatro o di altra gestione
+        const scelta = { quotaTeatro: p.quotaTeatro, gestione: p.quotaTeatro ? p.gestione || gs[0]?.conto : "" };
+        fatture.set(f.id, gs.length ? { ...esito.fattura, ...scelta } : esito.fattura);
+        m = esito.movimento ? { ...esito.movimento, banca: datiBanca(p, imp.cassa, importazione) } : null;
         if (imp.ricorda) fornitori.set(chiaveFornitore(f), ricordoAggiornato(fornitori.get(chiaveFornitore(f)) ?? arch.impostazione(chiaveFornitore(f)), f,
-          { voce: p.voce || undefined, ...(t.attivo ? { quotaTeatro: p.quotaTeatro } : {}) }));
-      } else m = t.attivo && fuoriContabilita(p) ? null : movimentoProposta(p, imp.cassa, importazione);
+          { voce: p.voce || undefined, ...(gs.length ? scelta : {}) }));
+      } else m = movimentoProposta(gs.length ? p : { ...p, quotaTeatro: 0 }, imp.cassa, importazione);
       if (m) {
         const err = verificaMovimento(m, { conti: arch.conti });
         if (err.length) { toast(`Movimento del ${dataIt(p.data)} (${p.descr}): ${err[0]}`); return; }

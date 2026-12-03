@@ -7,6 +7,16 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 > L'autore non si assume responsabilità per eventuali errori.
 
 ## Novità
+**0.16.0 – Gestioni a parte (teatro, campi scuola…)**
+- Impostazioni → «Gestioni a parte» (facoltativa, spenta per tutti; nome interno dell'interruttore resta `teatro`): elenco di gestioni nell'impostazione `gestioni`
+  = `[{conto, nome, voce, parole}]` (`js/dominio/gestioni.js`). Chi aveva già acceso il teatro ritrova «Teatro» (P02-05-04) con la voce di entrata che ha «teatr» nel nome.
+- Regola dell'Economato (Firenze, teatro): spese e incassi della gestione vanno nel suo conto (né entrate né uscite); a fine anno solo la differenza ricavi − costi
+  entra nella voce scelta (per il teatro E01-05-02 «Ricavi gestione attività teatrale», dentro il 3%). Rendiconto → «Gestioni a parte: fine anno»
+  (movimento `chiusura-<conto>-<anno>`, Dare conto gestione / Avere voce). In perdita Divisio non registra nulla (in attesa dell'Economato).
+- Fatture e Banca: scelte «Della parrocchia» / «Della gestione …» / «Al 50% con la gestione …» per ogni gestione (`quotaTeatro` + `gestione`);
+  la parte della gestione si registra nel suo conto (prima della 0.16 non si registrava e il saldo della banca non tornava). Le rate pagate fra 0.8 e 0.15 restano com'erano.
+- Inizio: riquadro «Gestioni a parte: il … finora» (incassi, spese, differenza; solo da vedere).
+
 **0.15.1 – Movimenti: perché i totali sono diversi da quelli di Inizio**
 - Sotto «Totale entrate / uscite» una nota spiega, per i movimenti mostrati, perché i totali (soldi entrati e usciti da cassa e banche)
   non coincidono con «L'anno … finora» di Inizio (entrate e uscite della parrocchia, voci E e U). `differenzeConInizio` in `js/dominio/saldi.js`:
@@ -77,7 +87,7 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
   («Non registrati», avviso arancione). Caricamento da UNIO: elenco dei possibili doppioni con i movimenti scritti a mano, da spuntare per caricarli.
 - **Servizi dello stesso fornitore** (`js/dominio/servizi.js`): dalla fattura si legge il contatore (POD = luce, PDR = gas) o, in mancanza, le unità (kWh, Smc).
   Fatture di servizi o contatori diversi non sono doppioni; voce e scelta parrocchia / 50% / altra gestione si ricordano per contatore (`servizi` nell'impostazione `fornitore:…`).
-- Verificato: «Fatture del teatro o di altre gestioni» resta **spenta** in una parrocchia nuova (si accende solo in Impostazioni).
+- Verificato: «Gestioni a parte» (prima «Fatture del teatro o di altre gestioni») resta **spenta** in una parrocchia nuova (si accende solo in Impostazioni).
 
 **0.12.1 – Eliminare i sottoconti**
 - Impostazioni → Piano dei conti: **cestino rosso** per eliminare i sottoconti che nessun movimento usa (di qualunque anno); quelli usati si possono solo

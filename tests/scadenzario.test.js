@@ -75,37 +75,40 @@ test("scadenzario: nota di credito rimborsata riduce la spesa", () => {
   uguale(riepilogoAnno([movimento], 2026).uscite, -2440);
 });
 
-test("fatture al 50%: in contabilità entra solo la metà della parrocchia", () => {
+test("fatture al 50% (0.16): metà fra le uscite della parrocchia, metà nel conto della gestione", () => {
   uguale(dividi(30501, 50), { teatro: 15251, parrocchia: 15250 });
   uguale(dividi(1000, 0), { teatro: 0, parrocchia: 1000 });
   const f = fattura(LUCE_RATE, "f2");
   const { fattura: pagata, movimento } = segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, voce: "U08-01-01", quotaTeatro: 50 });
-  uguale(movimento.righe, [{ conto: "U08-01-01", dare: 15250, avere: 0 }, { conto: BANCA, dare: 0, avere: 15250 }]);
+  uguale(movimento.righe, [{ conto: "U08-01-01", dare: 15250, avere: 0 }, { conto: "P02-05-04", dare: 15250, avere: 0 }, { conto: BANCA, dare: 0, avere: 30500 }], "senza conto indicato: il teatro");
   vero(quadra(movimento.righe));
   uguale(verificaMovimento(movimento, { conti }), []);
-  contiene([movimento.descr], "quota della parrocchia 50%");
   uguale(riepilogoAnno([movimento], 2026).uscite, 15250, "nel Rendiconto entra solo la metà");
-  uguale([pagata.rate[0].quotaTeatro, pagata.rate[0].contoTeatro, pagata.rate[0].fuori], [50, "", false]);
-  // nota di credito al 50%: anche il rimborso vale per metà
+  uguale([pagata.rate[0].quotaTeatro, pagata.rate[0].contoTeatro, pagata.rate[0].fuori], [50, "P02-05-04", false]);
+  // con un'altra gestione (campi scuola)
+  const campi = segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, voce: "U08-01-01", quotaTeatro: 50, contoTeatro: "P02-05-05" }).movimento;
+  uguale(campi.righe[1], { conto: "P02-05-05", dare: 15250, avere: 0 });
+  // nota di credito al 50%: anche il rimborso si divide
   const nc = segnaPagata(fattura(NOTA_CREDITO, "nc"), 1, { data: "2026-11-25", cassa: CASSA, voce: "U01-02-02", quotaTeatro: 50 }).movimento;
-  uguale(nc.righe, [{ conto: CASSA, dare: 1220, avere: 0 }, { conto: "U01-02-02", dare: 0, avere: 1220 }]);
+  uguale(nc.righe, [{ conto: CASSA, dare: 2440, avere: 0 }, { conto: "U01-02-02", dare: 0, avere: 1220 }, { conto: "P02-05-04", dare: 0, avere: 1220 }]);
 });
 
-test("fatture del teatro o di altra gestione: nessuna registrazione", () => {
+test("fatture tutte di una gestione a parte (0.16): tutta nel conto della gestione, non fra le uscite", () => {
   const f = fattura(LUCE_RATE, "f2");
   const { fattura: pagata, movimento } = segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, quotaTeatro: 100 });
-  uguale(movimento, null);
-  vero(pagata.rate[0].fuori);
-  uguale(coerenza([pagata], () => undefined), [], "non manca nulla: era fuori dalla contabilità");
-  uguale(segnaPagata(f, 1, { data: "2026-11-05", fuori: true, quotaTeatro: 100 }).movimento, null);
+  uguale(movimento.righe, [{ conto: "P02-05-04", dare: 30500, avere: 0 }, { conto: BANCA, dare: 0, avere: 30500 }]);
+  uguale(verificaMovimento(movimento, { conti }), []);
+  uguale(riepilogoAnno([movimento], 2026).uscite, 0, "non è un'uscita della parrocchia");
+  vero(!pagata.rate[0].fuori);
+  uguale(segnaPagata(f, 1, { data: "2026-11-05", fuori: true, quotaTeatro: 100 }).movimento, null, "fuori (solo dati vecchi): nessuna registrazione");
 });
 
-test("pagamenti registrati prima della 0.8: la parte del teatro resta su 'Gestione teatro'", () => {
+test("rate pagate fra la 0.8 e la 0.15 (contoTeatro vuoto): registrate di nuovo come allora", () => {
   const f = fattura(LUCE_RATE, "f2");
-  const { movimento } = segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, voce: "U08-01-01", quotaTeatro: 50, contoTeatro: "P02-05-04" });
-  uguale(movimento.righe, [{ conto: "U08-01-01", dare: 15250, avere: 0 }, { conto: "P02-05-04", dare: 15250, avere: 0 }, { conto: BANCA, dare: 0, avere: 30500 }]);
-  const tutta = segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, quotaTeatro: 100, contoTeatro: "P02-05-04" }).movimento;
-  uguale(tutta.righe, [{ conto: "P02-05-04", dare: 30500, avere: 0 }, { conto: BANCA, dare: 0, avere: 30500 }]);
+  const { movimento } = segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, voce: "U08-01-01", quotaTeatro: 50, contoTeatro: "" });
+  uguale(movimento.righe, [{ conto: "U08-01-01", dare: 15250, avere: 0 }, { conto: BANCA, dare: 0, avere: 15250 }]);
+  contiene([movimento.descr], "quota della parrocchia 50%");
+  uguale(segnaPagata(f, 1, { data: "2026-11-05", cassa: BANCA, quotaTeatro: 100, contoTeatro: "" }).movimento, null);
 });
 
 test("scadenzario: ordine per scadenza, scadute e in arrivo, totali", () => {
@@ -157,7 +160,11 @@ test("proposta della voce: luce e caldaia riconosciute; nessuna proposta se non 
 
 test("di chi è la fattura: proposta dalla scelta ricordata o dalle parole; altrimenti chiede", () => {
   const luce = fattura(LUCE_RATE, "l");
-  uguale(propostaTeatro(luce, { ricordo: { quotaTeatro: 50 } }), { quota: 50, motivo: "Per Energia Esempio S.p.A. l'ultima volta ha scelto: al 50%.", chiedi: false });
+  uguale(propostaTeatro(luce, { ricordo: { quotaTeatro: 50 } }), { quota: 50, conto: "P02-05-04", motivo: "Per Energia Esempio S.p.A. l'ultima volta ha scelto: al 50% con la gestione Teatro.", chiedi: false });
+  const gs = [{ conto: "P02-05-04", nome: "Teatro", parole: ["sala"] }, { conto: "P02-05-05", nome: "Campi scuola", parole: ["campo estivo"] }];
+  uguale(propostaTeatro(luce, { ricordo: { quotaTeatro: 100, gestione: "P02-05-05" }, gestioni: gs }).conto, "P02-05-05", "ricorda anche quale gestione");
+  const campo = propostaTeatro({ fornitore: "Pullman Esempio", descrizione: "Trasporto campo estivo", righe: [] }, { gestioni: gs });
+  uguale([campo.quota, campo.conto, campo.chiedi], [100, "P02-05-05", true]);
   uguale(propostaTeatro(luce, { ricordo: { voce: "U08-01-01", quotaTeatro: 0 } }).quota, 0, "della parrocchia, ricordata");
   uguale(propostaTeatro(luce, { ricordo: { quotaTeatro: 100 } }).chiedi, false);
   const p = propostaTeatro(luce, { parole: ["Sala della Comunita"] });
