@@ -8,6 +8,10 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.16.2 – Correzione Gestioni a parte**
+- Una gestione il cui conto è stato eliminato dal Piano dei conti non resta più nell'elenco (e una voce eliminata torna «da scegliere»); avviso prima di eliminare.
+- Il nome del conto della gestione si cambia anche dal riquadro della gestione.
+
 **0.16.1 – Voce della differenza creata da ogni parrocchia**
 - Impostazioni → Gestioni a parte → «Crea una voce nuova»: sottoconto di entrata nel primo numero libero della voce del Rendiconto scelta, subito scelto per la gestione.
   Accanto a ogni voce: entra nel 3%, nel 10% o fuori dal contributo (`percentualeContributo` in `js/dominio/rendiconto.js`, usata anche dal calcolo del contributo).

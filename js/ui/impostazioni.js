@@ -224,7 +224,8 @@ function cardTeatro(arch) {
           <div><label class="campo" for="g-nome-${i}">Nome della gestione</label>
             <input id="g-nome-${i}" type="text" value="${esc(g.nome)}" data-cambia="gestioneNome" data-i="${i}"></div>
           <div><label class="campo">Conto della gestione</label>
-            <div>${esc(arch.nomeConto(g.conto))} <span class="codice">${esc(g.conto)}</span></div></div>
+            <div class="riga"><input type="text" value="${esc(arch.nomeConto(g.conto))}" data-cambia="rinomina" data-codice="${esc(g.conto)}" aria-label="Nome del conto ${esc(g.conto)}">
+              <span class="codice">${esc(g.conto)}</span></div></div>
           <div><label class="campo">Voce di entrata per la differenza di fine anno</label>${voceEntrata(g, i)}
             ${g.voce ? `<div class="hint">${spiegaContributo(g.voce)}</div>` : ""}</div>
           <div><label class="campo" for="g-parole-${i}">Parole che la indicano nelle fatture (facoltativo)</label>
@@ -627,7 +628,9 @@ export const azioni = {
   async eliminaSottoconto(el, ev, ctx) {
     const codice = el.dataset.codice, nome = ctx.arch.nomeConto(codice);
     if (contiUsati(ctx.arch.movimenti()).has(codice)) { toast(`«${nome}» è usato da movimenti: si può solo mettere fuori uso`); return; }
-    if (!confirm(`Eliminare il sottoconto «${nome}» (${codice})?\n\nNessun movimento lo usa. Sparirà dal piano dei conti di questa parrocchia (anche sugli altri computer collegati).\nSe servirà di nuovo, lo potrà aggiungere con «+ Sottoconto».`)) return;
+    const g = gestioni(ctx.arch).find((x) => x.conto === codice);
+    const nota = g ? `\nÈ il conto della ${nomeGestione(g)}: anche la gestione sparirà dall'elenco delle Gestioni a parte.\n` : "";
+    if (!confirm(`Eliminare il sottoconto «${nome}» (${codice})?\n${nota}\nNessun movimento lo usa. Sparirà dal piano dei conti di questa parrocchia (anche sugli altri computer collegati).\nSe servirà di nuovo, lo potrà aggiungere con «+ Sottoconto».`)) return;
     await ctx.arch.eliminaConto(codice);
     toast(`«${nome}» eliminato ✓`);
     ctx.aggiorna();

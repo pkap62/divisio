@@ -25,7 +25,12 @@ const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
  * se esiste, la voce di entrata che ha «teatr» nel nome.
  */
 export function elencoGestioni(impGestioni, impTeatro = {}, conti = new Map()) {
-  if (Array.isArray(impGestioni)) return impGestioni.filter((g) => g && g.conto).map(pulita);
+  // Un conto (o una voce) eliminato dal piano dei conti non vale più: la gestione sparisce dall'elenco, la voce torna da scegliere.
+  // (conti: quelli visibili, senza gli eliminati; se l'elenco è vuoto non si controlla nulla)
+  const tolto = (codice) => Boolean(codice) && conti.size > 0 && (!conti.has(codice) || Boolean(conti.get(codice).eliminato));
+  if (Array.isArray(impGestioni)) {
+    return impGestioni.filter((g) => g && g.conto && !tolto(g.conto)).map(pulita).map((g) => (tolto(g.voce) ? { ...g, voce: "" } : g));
+  }
   if (!impTeatro.attivo) return [];
   const voce = [...conti.values()].find((c) => c.codice.startsWith("E") && !c.eliminato && /teatr/i.test(c.nome))?.codice ?? "";
   return [pulita({ conto: CONTO_TEATRO, nome: "Teatro", voce, parole: impTeatro.parole ?? [] })];

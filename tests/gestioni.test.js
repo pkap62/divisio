@@ -15,7 +15,7 @@ test("gestioni a parte: chi usava il teatro lo ritrova; chi accende la prima vol
   uguale(elencoGestioni(undefined, { attivo: false }, conti), []);
   uguale(elencoGestioni(undefined, { attivo: true, parole: ["sala"] }, conti), [{ conto: "P02-05-04", nome: "Teatro", voce: "E01-05-02", parole: ["sala"] }]);
   uguale(elencoGestioni([], { attivo: true }, conti), []);
-  uguale(elencoGestioni([{ conto: "P02-05-05", nome: "Campi scuola" }], { attivo: true }, conti), [{ conto: "P02-05-05", nome: "Campi scuola", voce: "", parole: [] }]);
+  uguale(elencoGestioni([{ conto: "P02-05-03", nome: "Campi scuola" }], { attivo: true }, conti), [{ conto: "P02-05-03", nome: "Campi scuola", voce: "", parole: [] }]);
   uguale(nuovoCodice(conti), "P02-05-05", "primo numero libero fra i Debiti diversi");
 });
 
@@ -57,4 +57,15 @@ test("gestioni a parte: perdita, pareggio o voce mancante non si registrano", ()
   contiene([movimentoChiusuraErrore()], "voce di entrata");
   function movimentoChiusuraErrore() { try { movimentoChiusura({ gestione: { ...teatro, voce: "" }, anno: 2026, ricavi: 1, costi: 0, data: "2026-12-31" }); return ""; } catch (e) { return e.message; } }
   vero(true);
+});
+
+test("gestioni a parte: un conto o una voce eliminati dal piano dei conti non restano nell'elenco", () => {
+  // P02-05-06 manca del tutto (l'archivio non dà i conti eliminati), P02-05-05 ed E01-05-03 sono segnati come eliminati
+  const conti = new Map([
+    ["P02-05-04", { codice: "P02-05-04", nome: "Gestione teatro" }],
+    ["P02-05-05", { codice: "P02-05-05", nome: "Gestione campi scuola", eliminato: true }],
+    ["E01-05-03", { codice: "E01-05-03", nome: "Ricavi campi", eliminato: true }],
+  ]);
+  const imp = [{ conto: "P02-05-05", nome: "Campi scuola", voce: "", parole: [] }, { conto: "P02-05-06", nome: "Cinema", voce: "", parole: [] }, { conto: "P02-05-04", nome: "Teatro", voce: "E01-05-03", parole: [] }];
+  uguale(elencoGestioni(imp, { attivo: true }, conti), [{ conto: "P02-05-04", nome: "Teatro", voce: "", parole: [] }]);
 });
