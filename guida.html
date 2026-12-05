@@ -54,7 +54,7 @@
     <line x1="23" y1="57" x2="43" y2="25" stroke="#e0b252" stroke-width="8" stroke-linecap="round"/></svg></div>
   <p>Contabilità parrocchiale semplice adatta alle parrocchie della Diocesi di Firenze</p>
   <p class="autore">Software ideato da Don Paolo Capecchi e realizzato con Intelligenza artificiale</p>
-  <p class="versione">Versione <span id="versione">0.15.0</span></p>
+  <p class="versione">Versione <span id="versione">0.17.1</span></p>
 </header>
 
 <h1>Guida per iniziare e per l'uso di ogni giorno</h1>
@@ -610,13 +610,14 @@ e si può annullare subito con <span class="bottone">↶ Annulla</span>. In UNIO
   <tr><td>Non vedo l'ultima versione</td><td>Chiuda e riapra Divisio (a volte serve aspettare una decina di minuti dalla pubblicazione).</td></tr>
 </table>
 
-<footer>Divisio · guida aggiornata al 27 novembre 2026 (versione 0.15.0) · Il codice del programma è pubblico su github.com/pkap62/divisio.
+<footer>Divisio · guida aggiornata al 5 dicembre 2026 (versione <span class="versione-guida">0.17.1</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
 I conti di ogni parrocchia restano sui suoi computer e nel suo Google Drive.</footer>
 </div>
 <script type="module">
   // Il numero di versione si prende da js/versione.js, così resta sempre quello di Divisio.
   import { VERSIONE } from "./js/versione.js";
   document.getElementById("versione").textContent = VERSIONE;
+  for (const el of document.querySelectorAll(".versione-guida")) el.textContent = VERSIONE;
 </script>
 </body>
 </html>

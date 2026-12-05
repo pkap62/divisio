@@ -8,6 +8,8 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.17.1** – Guida: data e versione dell'ultima riga aggiornate (la versione ora si scrive da sola, come in cima).
+
 **0.17.0 – Gestioni a parte: anche la perdita**
 - Ogni gestione ha due voci di fine anno: `voce` (entrata, per l'utile) e `perdita` (uscita, per la perdita): `[{conto, nome, voce, perdita, parole}]`.
   Indicazione dell'Economato di Firenze per il teatro: utile in una voce di entrata (E01-05), perdita in una voce di uscita (U08-02), create da ogni parrocchia.
