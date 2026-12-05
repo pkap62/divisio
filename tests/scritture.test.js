@@ -2,9 +2,12 @@ import { test, uguale, vero, contiene, casuale } from "./mini.js";
 import { scritturaSemplice, scritturaPiuVoci, scritturaApertura, verificaMovimento, quadra, totaliRighe, analizza, CONTO_PATRIMONIO } from "../js/dominio/scritture.js";
 import { riepilogoAnno } from "../js/dominio/saldi.js";
 import { sottocontiIniziali, isCassaBanca, tipoDi } from "../js/dominio/piano.js";
-import { causaleProposta, causaleDa, causaliPer, contoAmmesso, causalePerSpostamento, etichettaCausale, libera, CAUSALI } from "../js/dominio/causali.js";
+import { causaleProposta, causaleDa, causaliPer, contoAmmesso, causalePerSpostamento, etichettaCausale, libera, CAUSALI, impostaCausaliGestioni, causaliDelleGestioni } from "../js/dominio/causali.js";
 
 const CASSA = "A02-01-01", BANCA = "A02-01-02";
+// gestioni a parte con le loro causali (come le scrive la parrocchia in Impostazioni)
+const TEATRO = { conto: "P02-05-04", nome: "Teatro", causali: { entrata: { codice: "ETE", descr: "Entrate Teatro" }, uscita: { codice: "UTE", descr: "Uscite Teatro" } } };
+const CAMPI = { conto: "P02-05-05", nome: "Campi scuola", causali: { entrata: { codice: "ECS", descr: "Entrate campi scuola" }, uscita: { codice: "", descr: "" } } };
 // Di partenza c'è solo la cassa: per le prove si aggiunge una banca, come farebbe la parrocchia.
 const conti = new Map([...sottocontiIniziali(), { codice: "A02-01-02", nome: "Banca di prova", attivo: true }].map((c) => [c.codice, c]));
 const mov = (tipo, righe, extra = {}) => ({ data: "2026-03-01", descr: "prova", tipo, righe, ...extra });
@@ -182,8 +185,10 @@ test("causale: proposta dalla voce, prima quella già usata, poi quella di UNIO 
   uguale(causaleProposta("U08-02-07", "uscita"), "Spese diverse", "le spese bancarie in più di tante causali non decidono la proposta");
   uguale(causaleProposta("U09-02-02", "uscita"), "Pagamento rata mutuo", "vince la voce più precisa");
   uguale(causaleProposta("Z99-01-01", "uscita"), "");
-  uguale(causaleProposta("P02-05-04", "entrata"), "", "teatro spento: nessuna causale del teatro");
-  uguale(causaleProposta("P02-05-04", "entrata", [], { teatro: true }), "Entrate Teatro");
+  uguale(causaleProposta("P02-05-04", "entrata"), "", "nessuna gestione a parte: nessuna causale per il suo conto");
+  impostaCausaliGestioni([TEATRO]);
+  uguale(causaleProposta("P02-05-04", "entrata"), "Entrate Teatro");
+  impostaCausaliGestioni([]);
   const usati = [1, 2].map((i) => ({ id: `x${i}`, causale: "Offerte ordinarie", righe: [{ conto: "E01-04-05", dare: 0, avere: 100 }, { conto: "A02-01-01", dare: 100, avere: 0 }] }));
   uguale(causaleProposta("E01-04-05", "entrata", usati), "Offerte ordinarie", "vince quella già usata con la stessa voce");
   const strani = [1, 2].map((i) => ({ id: `y${i}`, causale: "Offerte ordinarie", righe: [{ conto: "E01-03-05", dare: 0, avere: 100 }, { conto: "A02-01-01", dare: 100, avere: 0 }] }));
@@ -191,7 +196,7 @@ test("causale: proposta dalla voce, prima quella già usata, poi quella di UNIO 
 });
 
 test("causali: elenco della Diocesi, voci ammesse come in UNIO", () => {
-  uguale(CAUSALI.length, 41);
+  uguale(CAUSALI.length, 39, "senza ETE e UTE, che sono di una parrocchia");
   const eoo = causaleDa("Offerte ordinarie");
   uguale(eoo.codice, "EOO");
   uguale(causaleDa("  offerte ORDINARIE "), eoo, "senza badare a maiuscole e spazi");
@@ -205,8 +210,12 @@ test("causali: elenco della Diocesi, voci ammesse come in UNIO", () => {
   vero(contoAmmesso(null, "U08-01-01"), "senza causale tutte le voci");
   const ucu = causaleDa("Spese per il Culto");
   vero(contoAmmesso(ucu, "U01-02-03") && contoAmmesso(ucu, "U08-02-07") && !contoAmmesso(ucu, "U08-02-01"), "spese bancarie in più, le altre spese diverse no");
-  const ete = causaleDa("Entrate Teatro"), ute = causaleDa("Uscite Teatro");
-  vero(contoAmmesso(ete, "P02-05-04") && contoAmmesso(ete, "A02-01-01") && contoAmmesso(ute, "A02-01-02"), "teatro con cassa e banca (in UNIO mancano)");
+  uguale(causaleDa("Entrate Teatro"), null, "senza gestioni a parte non c'è");
+  impostaCausaliGestioni([TEATRO]);
+  const ete = causaleDa("Entrate Teatro"), ute = causaleDa("UTE");
+  vero(contoAmmesso(ete, "P02-05-04") && contoAmmesso(ete, "A02-01-01") && contoAmmesso(ute, "A02-01-02") && !contoAmmesso(ute, "U08-02-01"), "gestione con cassa e banca (in UNIO mancano)");
+  uguale(etichettaCausale("Entrate Teatro"), "ETE · Entrate Teatro");
+  impostaCausaliGestioni([]);
   vero(!contoAmmesso(causaleDa("Versamento in banca"), "E01-04-02"), "spostamento: solo casse e banche");
   const pf = causaleDa("Pagamento fattura");
   vero(contoAmmesso(pf, "P02-01-02") && contoAmmesso(pf, "A02-01-01") && !contoAmmesso(pf, "U05-01-01"));
@@ -216,12 +225,43 @@ test("causali: elenco della Diocesi, voci ammesse come in UNIO", () => {
 });
 
 test("causali: quali si scelgono per ogni tipo di movimento", () => {
-  const codici = (t, o) => causaliPer(t, o).map((c) => c.codice);
+  const codici = (t) => causaliPer(t).map((c) => c.codice);
   vero(codici("entrata").includes("EOO") && !codici("entrata").includes("UCU") && !codici("entrata").includes("ETE"));
-  vero(codici("entrata", { teatro: true }).includes("ETE") && codici("uscita", { teatro: true }).includes("UTE"));
+  impostaCausaliGestioni([TEATRO, CAMPI]);
+  vero(codici("entrata").includes("ETE") && codici("uscita").includes("UTE") && codici("entrata").includes("ECS") && !codici("uscita").includes("ECS"));
   uguale(codici("spostamento"), ["PRE", "VER"]);
-  uguale(causaliPer("pd", { teatro: true }).length, 41, "in partita doppia tutte");
+  uguale(causaliPer("pd").length, 42, "in partita doppia tutte (i campi scuola hanno solo quella di entrata)");
+  impostaCausaliGestioni([]);
+  uguale(causaliDelleGestioni([{ conto: "P02-05-05", nome: "X", causali: { entrata: { codice: "EOO", descr: "Altro" }, uscita: { codice: "UXX", descr: "Spese diverse" } } }]), [], "stesso codice o nome di una della Diocesi: no");
   uguale(causalePerSpostamento("A02-01-02", "A02-01-01"), "Prelevamento in banca");
   uguale(causalePerSpostamento("A02-01-01", "A02-01-02"), "Versamento in banca");
   uguale(causalePerSpostamento("A02-01-02", "A02-01-03"), "", "fra due banche nessuna");
+});
+
+test("piano di partenza come in UNIO (dicembre 2026): nomi di UNIO corretti, niente voci di una sola parrocchia", () => {
+  const p = new Map(sottocontiIniziali().map((c) => [c.codice, c.nome]));
+  uguale([p.get("U08-02-01"), p.get("U08-02-08"), p.get("P03-02-01"), p.get("PG1-01-08")],
+    ["Acquisto cancelleria", "Canoni noleggio e concessioni licenze", "Fondo accantonamento TFR", "Missionaria"]);
+  uguale([p.get("PG1-01-02"), p.get("PG1-01-06"), p.get("U09-01-06"), p.get("P02-01-01")], ["Carità del Papa", "Università Cattolica", "Bolli", "Fornitore 1"], "errori di UNIO corretti");
+  contiene([p.get("E02-01-01")], "ristrutturazione");
+  vero(!["P02-05-04", "U08-02-10", "U08-02-11", "E01-05-02", "E01-04-06", "U02-03-05", "U02-03-06", "A02-01-02"].some((k) => p.has(k)), "voci aggiunte da una parrocchia");
+  uguale(p.size, 143);
+});
+
+test("piano di partenza: chi usa già Divisio prende i nomi di UNIO solo per le voci mai toccate", async () => {
+  const { aggiornaPianoDiPartenza } = await import("../js/dominio/piano.js");
+  const O = "2000-01-01T00:00:00.000Z", DOPO = "2026-05-01T10:00:00.000Z";
+  const conti = new Map([
+    ["U08-02-01", { codice: "U08-02-01", nome: "Cancelleria", modificatoIl: O }],
+    ["U08-02-02", { codice: "U08-02-02", nome: "Pulizie chiesa", modificatoIl: DOPO }],          // rinominata dalla parrocchia
+    ["U08-02-03", { codice: "U08-02-03", nome: "Fotocopie e stampati", modificatoIl: DOPO }],   // toccata (es. spenta e riaccesa)
+    ["P02-05-04", { codice: "P02-05-04", nome: "Gestione teatro", attivo: false, modificatoIl: O }],
+    ["U08-02-10", { codice: "U08-02-10", nome: "Software", modificatoIl: O }],
+  ]);
+  const r = aggiornaPianoDiPartenza(conti, [], O);
+  uguale(r.rinominare.map((c) => [c.codice, c.nome]), [["U08-02-10", "Spese per software"], ["U08-02-01", "Acquisto cancelleria"]], "«Software» resta, col nome di UNIO");
+  uguale(r.togliere.map((c) => c.codice), ["P02-05-04"]);
+  const usa = [{ righe: [{ conto: "P02-05-04" }, { conto: "A02-01-01" }] }];
+  uguale(aggiornaPianoDiPartenza(conti, usa, O).togliere.map((c) => c.codice), [], "usata: resta");
+  uguale(aggiornaPianoDiPartenza(conti, [], O, new Set(["P02-05-04"])).togliere.map((c) => c.codice), [], "conto di una gestione a parte: resta");
 });

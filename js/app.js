@@ -13,6 +13,7 @@ import * as impostazioni from "./ui/impostazioni.js";
 import * as condivisione from "./ui/condivisione.js";
 
 import { VERSIONE } from "./versione.js";
+import { impostaCausaliGestioni } from "./dominio/causali.js";
 import { banchePerUnire, bancheInutili, unisciBanche } from "./dominio/unisciBanche.js";
 export { VERSIONE };
 
@@ -96,6 +97,7 @@ function disegna(mantieni = false) {
   const aperte = mantieni ? new Set([...main.querySelectorAll("details[data-chiave][open]")].map((d) => d.dataset.chiave)) : new Set();
   const y = window.scrollY;
   disegnaIntestazione();
+  impostaCausaliGestioni(fatture.gestioni(ctx.arch));   // le causali delle gestioni a parte (es. ETE, UTE per il teatro)
   const m = PAGINE[ctx.pagina].modulo;
   main.innerHTML = m.vista(ctx);
   for (const d of main.querySelectorAll("details[data-chiave]")) if (aperte.has(d.dataset.chiave)) d.open = true;

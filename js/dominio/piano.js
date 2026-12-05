@@ -2,7 +2,9 @@
 // Codice di un sottoconto: GRUPPO-CONTO-SOTTOCONTO, es. "U08-01-04".
 // GRUPPO-CONTO (es. "U08-01") è la voce del Rendiconto.
 // I nomi delle voci sono identici a quelli del Rendiconto UNIO.
-// I nomi dei sottoconti qui sono di ESEMPIO: ogni parrocchia li rinomina o ne aggiunge
+// I sottoconti sono quelli che UNIO dà a ogni parrocchia della Diocesi (letti a dicembre 2026), con gli stessi nomi;
+// corretti solo gli errori di scrittura di UNIO (accenti, «ristruttuazione», «BOLLI», «Fornitore1»).
+// Niente voci aggiunte da una parrocchia (teatro, software, banche, rimborsi a persone): ognuna aggiunge le sue
 // dalle Impostazioni, e quei dati restano solo sul suo computer.
 
 export const TIPI = {
@@ -22,9 +24,9 @@ const PIANO = `
 04|Immobilizzazioni immateriali|01 Immobilizzazioni immateriali
 #A|A02|Attività correnti
 01|Cassa e Conti Correnti|01 Cassa
-02|Titoli e investimenti|01 Titoli e investimenti 1;02 Titoli e investimenti 2
+02|Titoli e investimenti|01 Titoli e inv. 1;02 Titoli e inv. 2
 #A|A03|Crediti diversi
-01|Crediti verso enti diocesani|01 Crediti verso la Diocesi
+01|Crediti verso enti diocesani|01 Crediti verso diocesi
 02|Crediti verso altri enti|01 Crediti verso altri enti
 03|Crediti verso privati|01 Crediti verso affittuari;02 Crediti verso privati
 #PAT|PAT|Patrimonio
@@ -35,22 +37,22 @@ const PIANO = `
 01|Debiti v/ Fornitori|01 Fornitore 1;02 Fornitore 2;03 Fornitore 3
 02|Debiti per Prestiti ricevuti|01 Prestito dalla Diocesi;02 Prestiti da privati;03 Prestiti diversi
 03|Debiti con erario e previdenza|01 Erario;10 Previdenza
-04|Debiti per tassa diocesana|01 Tassa sul bilancio;02 Tassa su eredità, lasciti, alienazioni
-05|Debiti diversi|01 Cauzioni affittuari;02 Debiti per lavori in corso;03 Debiti diversi;04 Gestione teatro
+04|Debiti per tassa diocesana|01 Tassa sul bilancio;02 Tassa su eredità/lasciti/alienazioni
+05|Debiti diversi|01 Cauzioni affittuari;02 Debiti per lavori in corso;03 Debiti diversi
 #P|P03|Fondi ammortamento e accantonamento
 01|Fondi ammortamento|01 Fondi ammortamento
-02|Fondi accantonamento|01 Fondo TFR;02 Fondo per lavori;03 Altri accantonamenti
+02|Fondi accantonamento|01 Fondo accantonamento TFR;02 Fondo accantonamento per lavori;03 Altri accantonamenti
 #PG|PG1|Debiti per partite di giro (collette)
-01|Collette Ordinarie|01 Seminario diocesano;02 Carità del Papa;03 Quaresima di carità;04 Terra Santa;05 Migranti;06 Università Cattolica;07 Avvento di fraternità;08 Giornata missionaria;09 Infanzia missionaria;10 Lebbrosi
+01|Collette Ordinarie|01 Seminario diocesano;02 Carità del Papa;03 Quaresima di Carità;04 Terra Santa;05 Migranti;06 Università Cattolica;07 Avvento di fraternità;08 Missionaria;09 Infanzia missionaria;10 Lebbrosi
 02|Collette Straordinarie|01 Colletta straordinaria
 #E|E01|Entrate ordinarie
 01|Offerte S.Messe|01 Legati;02 Intenzioni Messe
 02|Collette|01 Collette domenicali;02 Collette feriali
 03|Offerte per sacramenti|01 Battesimi;02 Prime Comunioni;03 Cresime;04 Matrimoni;05 Funerali
-04|Offerte diverse|01 Benedizioni famiglie;02 Offerte per lumi votivi;03 Offerte per la Caritas parrocchiale;04 Offerte per uso locali;05 Offerte parrocchiani;10 Offerte diverse
+04|Offerte diverse|01 Benedizioni famiglie;02 Offerte per lumi votivi;03 Offerte per caritas parrocchiale;04 Offerte per uso locali parrocchiali;05 Offerte parrocchiani;10 Offerte diverse
 05|Contributi ordinari|01 Contributi ordinari di altra natura
 #E|E02|Entrate straordinarie
-01|Raccolte per iniziative straordinarie|01 Offerte per lavori autorizzati dalla Diocesi;02 Offerte per progetti
+01|Raccolte per iniziative straordinarie|01 Offerte per lavori di ristrutturazione autorizzati dalla diocesi;02 Offerte per progetti
 02|Contributi straordinari|01 Contributi dalla Diocesi;02 Contributi da enti pubblici;03 Altri contributi straordinari
 03|Eredità e Alienazioni|01 Eredità;02 Proventi da alienazioni
 #E|E03|Proventi da patrimonio immobiliare
@@ -59,22 +61,22 @@ const PIANO = `
 #E|E04|Proventi finanziari
 01|Proventi finanziari ordinari|01 Interessi attivi
 02|Proventi finanziari straordinari da Titoli|01 Plusvalenze su titoli
-03|Proventi finanziari straordinari|01 Rimborsi assicurativi per sinistri;02 Abbuoni e sopravvenienze attive
+03|Proventi finanziari straordinari|01 Rimborsi da assicurazioni per sinistri;02 Abbuoni e sopravvenienze attive
 #U|U01|Spese per il culto e l'esercizio pastorale
-01|Spese per attività pastorali|01 Catechesi adulti e ragazzi;02 Formazione;03 Oratorio e campi scuola;04 Pellegrinaggi;05 Feste parrocchiali;06 Iniziative pastorali diverse
-02|Spese per il culto|01 Vino, ostie, libri liturgici;02 Fiori;03 Cera votiva;04 Lavanderia paramenti sacri;05 Spese varie per il culto
-03|Spese per attività caritative|01 Caritas parrocchiale;02 Erogazioni caritative in denaro;03 Erogazioni caritative in natura;04 Uscite per progetti;05 Integrazione versamento giornate
+01|Spese per attività pastorali|01 Catechesi adulti e ragazzi;02 Formazione;03 Oratorio e campi scuola ragazzi;04 Pellegrinaggi;05 Feste parrocchiali;06 Iniziative pastorali diverse
+02|Spese per il culto|01 Acquisto vino ostie libri lit.;02 Fiori;03 Acquisto cera votiva;04 Spese lavanderia paramenti sacri;05 Spese varie per culto
+03|Spese per attività caritative|01 Caritas parrocchiale;02 Erogazioni caritative in denaro;03 Erogazioni caritative in natura;04 Uscite per Progetti;05 Integrazione versamento giornate
 #U|U02|Stipendi, remunerazioni, rimborsi
-01|Stipendi|01 Stipendi;02 Contributi previdenziali dipendenti;03 Assicurazioni dipendenti;04 Quota annuale TFR
+01|Stipendi|01 Stipendi;02 Contributi previdenziali dipendenti;03 Assicurazioni dipendenti;04 Quota annuale TFR dipendenti
 02|Remunerazioni|01 Remunerazione parroco;02 Remunerazione vicari parrocchiali
 03|Rimborsi|01 Rimborso vitto sacerdoti;02 Rimborso viaggi;03 Rimborsi spese diverse;04 Rimborsi a sacerdoti occasionali
 #U|U03|Onorari e compensi professionali
-01|Onorari e compensi prof.li|01 Onorari e compensi;02 Ritenute d'acconto
+01|Onorari e compensi prof.li|01 Onorari e compensi prof.li;02 Ritenute acconto
 #U|U04|Mobili e attrezzature
-01|Acquisto mobili e strumentazioni|01 Mobili e attrezzature – acquisti
+01|Acquisto mobili e strumentazioni|01 Mobili e attrezzature - acquisti
 #U|U05|Manutenzioni
-01|Manutenzioni Immobili|01 Manutenzioni immobili
-02|Manutenzioni mobili - strumentazioni - automezzi|01 Manutenzione mobili, strumentazioni, automezzi
+01|Manutenzioni Immobili|01 Manutenzioni Immobili
+02|Manutenzioni mobili - strumentazioni - automezzi|01 Manutenzione mobili - strumentazioni - automezzi
 03|Manutenzione impianti|01 Manutenzione impianti
 #U|U06|Assicurazioni
 01|Assicurazioni|01 Assicurazioni fabbricati;02 Assicurazioni automezzi;03 Assicurazioni diverse
@@ -82,15 +84,15 @@ const PIANO = `
 01|Locazioni passive|01 Locazioni passive
 #U|U08|Spese diverse
 01|Utenze|01 Energia elettrica;02 Gas e combustibili;03 Acqua;04 Telefono e internet
-02|Spese diverse|01 Cancelleria;02 Materiale per pulizie;03 Fotocopie e stampati;04 Spese postali;05 Vuotatura fosse biologiche;06 Servizio vigilanza;07 Spese bancarie;08 Noleggi e licenze;09 Spese diverse;10 Software
+02|Spese diverse|01 Acquisto cancelleria;02 Acquisto materiale per pulizie;03 Spese per fotocopie e stampati;04 Spese postali;05 Vuotatura fosse biologiche;06 Servizio vigilanza;07 Spese bancarie;08 Canoni noleggio e concessioni licenze;09 Spese diverse
 #U|U09|Oneri e imposte
 01|Imposte e tasse|01 IMU;02 IRES;03 IRAP;04 TARI;05 COSAP;06 Bolli;07 Imposta di registro;08 Imposte diverse
-02|Oneri finanziari|01 Interessi passivi su scoperto c/c;02 Interessi passivi su mutui;03 Interessi passivi su prestiti ricevuti
-03|Altri oneri ordinari|01 Tassa diocesana sul bilancio;02 Tassa diocesana su eredità e alienazioni;03 Oneri diversi
+02|Oneri finanziari|01 Interessi passivi su scoperto di cc;02 Interessi passivi su mutui;03 Interessi passivi per prestiti ricevuti
+03|Altri oneri ordinari|01 Tassa diocesana sul bilancio;02 Tassa diocesana eredità/lasciti e alienazioni;03 Oneri diversi
 04|Altri oneri straordinari|01 Minusvalenze su titoli e immobili;02 Abbuoni e sopravvenienze passive
 #U|U10|Ammortamenti / accantonamenti
 01|Ammortamenti|01 Ammortamenti
-02|Accantonamenti|01 Quota annuale fondo TFR;02 Accantonamenti per lavori;03 Accantonamenti diversi
+02|Accantonamenti|01 Quota annuale Fondo TFR;02 Accantonamenti per lavori;03 Accantonamenti diversi
 `;
 
 /** Gruppi (es. U08) e voci del Rendiconto (es. U08-01): fissi, decisi dalla Diocesi. */
@@ -176,6 +178,69 @@ export function cassePredefiniteDaTogliere(conti, movimenti, origine) {
   const usati = contiUsati(movimenti);
   return CASSE_PREDEFINITE_VECCHIE.map((k) => conti.get(k))
     .filter((c) => c && !c.eliminato && c.modificatoIl === origine && !usati.has(c.codice));
+}
+
+/*
+ * Piano di partenza di dicembre 2026 (versione 0.17): nomi come in UNIO e via due voci che erano di una sola parrocchia.
+ * Il piano di partenza si scrive una volta sola, quando si apre Divisio la prima volta. Per chi lo usa già:
+ * - le voci MAI toccate (data "antica" `origine`) col vecchio nome prendono il nome di UNIO;
+ * - «Gestione teatro» (P02-05-04) mai toccata, mai usata e non scelta per una gestione a parte si toglie;
+ * - «Software» (U08-02-10) resta (chi l'ha avuta finora può usarla, anche in UNIO) e prende il nome «Spese per software».
+ */
+const NOMI_PRIMA_DI_UNIO = {
+  "U08-02-10": "Software",
+  "A02-02-01": "Titoli e investimenti 1",
+  "A02-02-02": "Titoli e investimenti 2",
+  "A03-01-01": "Crediti verso la Diocesi",
+  "E01-04-03": "Offerte per la Caritas parrocchiale",
+  "E01-04-04": "Offerte per uso locali",
+  "E02-01-01": "Offerte per lavori autorizzati dalla Diocesi",
+  "E04-03-01": "Rimborsi assicurativi per sinistri",
+  "P02-04-02": "Tassa su eredità, lasciti, alienazioni",
+  "P03-02-01": "Fondo TFR",
+  "P03-02-02": "Fondo per lavori",
+  "PG1-01-03": "Quaresima di carità",
+  "PG1-01-08": "Giornata missionaria",
+  "U01-01-03": "Oratorio e campi scuola",
+  "U01-02-01": "Vino, ostie, libri liturgici",
+  "U01-02-03": "Cera votiva",
+  "U01-02-04": "Lavanderia paramenti sacri",
+  "U01-02-05": "Spese varie per il culto",
+  "U01-03-04": "Uscite per progetti",
+  "U02-01-04": "Quota annuale TFR",
+  "U03-01-01": "Onorari e compensi",
+  "U03-01-02": "Ritenute d'acconto",
+  "U04-01-01": "Mobili e attrezzature – acquisti",
+  "U05-01-01": "Manutenzioni immobili",
+  "U05-02-01": "Manutenzione mobili, strumentazioni, automezzi",
+  "U08-02-01": "Cancelleria",
+  "U08-02-02": "Materiale per pulizie",
+  "U08-02-03": "Fotocopie e stampati",
+  "U08-02-08": "Noleggi e licenze",
+  "U09-02-01": "Interessi passivi su scoperto c/c",
+  "U09-02-03": "Interessi passivi su prestiti ricevuti",
+  "U09-03-02": "Tassa diocesana su eredità e alienazioni",
+  "U10-02-01": "Quota annuale fondo TFR"
+};
+const TOLTE_DAL_PIANO = { "P02-05-04": "Gestione teatro" };
+const NOMI_FUORI_PIANO = { "U08-02-10": "Spese per software" };   // non più nel piano di partenza, ma chi l'ha la tiene
+
+/**
+ * Sottoconti da aggiornare al piano di partenza nuovo: {rinominare: [{...conto, nome}], togliere: [conto]}.
+ * protetti: codici da non togliere comunque (per esempio i conti delle gestioni a parte).
+ */
+export function aggiornaPianoDiPartenza(conti, movimenti, origine, protetti = new Set()) {
+  const usati = contiUsati(movimenti);
+  const intatto = (c) => c && !c.eliminato && c.modificatoIl === origine;
+  const nuovi = new Map([...SOTTOCONTI_ESEMPIO.map((c) => [c.codice, c.nome]), ...Object.entries(NOMI_FUORI_PIANO)]);
+  const rinominare = Object.entries(NOMI_PRIMA_DI_UNIO)
+    .map(([k]) => conti.get(k))
+    .filter((c) => intatto(c) && c.nome === NOMI_PRIMA_DI_UNIO[c.codice] && nuovi.has(c.codice))
+    .map((c) => ({ ...c, nome: nuovi.get(c.codice) }));
+  const togliere = Object.entries(TOLTE_DAL_PIANO)
+    .map(([k]) => conti.get(k))
+    .filter((c) => intatto(c) && c.nome === TOLTE_DAL_PIANO[c.codice] && !usati.has(c.codice) && !protetti.has(c.codice));
+  return { rinominare, togliere };
 }
 
 /** Codici dei sottoconti usati da almeno un movimento (esclusi i movimenti eliminati). */

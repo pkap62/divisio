@@ -14,8 +14,6 @@ const rigaVuota = () => ({ conto: "", dare: "", avere: "" });
 const vuotaVoce = () => ({ voce: "", cerca: "", importo: "", nota: "" });
 /** Causale come in UNIO: facoltativa, si accende in Impostazioni. */
 export const conCausale = (arch) => Boolean(arch.impostazione("causale-unio", false));
-/** Le causali del teatro (ETE, UTE) compaiono solo se la parrocchia ha acceso la funzione del teatro. */
-const opzCausali = (arch) => ({ teatro: Boolean(arch.impostazione("teatro", {})?.attivo) });
 /** La causale scelta, se è accesa ed è tra quelle di UNIO (decide quali voci si possono scegliere). */
 const causaleScelta = (ctx) => (conCausale(ctx.arch) ? causaleDa(F.causale) : null);
 const tipoCausali = () => (F.modo === "pd" ? "pd" : F.tipo);
@@ -112,7 +110,7 @@ export function vista(ctx) {
 // Scelta la causale, l'elenco delle voci mostra solo quelle della causale.
 function campoCausale(ctx, id) {
   if (!conCausale(ctx.arch)) return "";
-  const elenco = causaliPer(tipoCausali(), opzCausali(ctx.arch));
+  const elenco = causaliPer(tipoCausali());
   const gruppi = [...new Set(elenco.map((c) => c.tipologia))];
   const scelta = causaleDa(F.causale);
   // una causale che non è nell'elenco (scritta a mano in passato, o di un altro tipo) resta visibile e scelta
@@ -132,7 +130,7 @@ function proponiCausale(ctx) {
   if (!conCausale(ctx.arch) || F.causaleToccata || F.modo === "pd" || F.tipo === "spostamento") return false;
   const voce = F.voci.find((v) => v.voce)?.voce ?? "";
   const prima = F.causale;
-  F.causale = causaleProposta(voce, F.tipo, ctx.arch.movimenti(), opzCausali(ctx.arch));
+  F.causale = causaleProposta(voce, F.tipo, ctx.arch.movimenti());
   return F.causale !== prima;
 }
 

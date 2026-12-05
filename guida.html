@@ -95,6 +95,12 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 <div class="box attenzione"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
 
+<div class="box nota novita"><b>Novità della versione 0.17:</b> se una gestione a parte è <b>in perdita</b> (i costi superano i ricavi),
+a fine anno la perdita si registra <b>fra le uscite</b>, nella voce di uscita scelta per quella gestione (indicazione dell'Economato).
+Per ogni gestione ora si scelgono due voci: una di entrata per l'utile e una di uscita per la perdita (capitolo 10, «Gestioni a parte»).<br>
+Ogni gestione può avere anche le <b>sue causali</b>, con il codice e il nome che la parrocchia ha dato in UNIO (per il teatro, per esempio, ETE e UTE).<br>
+Il <b>piano dei conti di partenza</b> per una parrocchia nuova ha ora gli stessi nomi di UNIO (per esempio «Acquisto cancelleria», «Fondo accantonamento TFR»)
+e non ha più «Gestione teatro» e «Software», che erano voci di una sola parrocchia. Chi usa già Divisio vede i nomi nuovi solo nelle voci che non ha mai cambiato.</div>
 <div class="box nota novita"><b>Novità della versione 0.16.1:</b> per ogni gestione a parte si può <b>creare la voce di entrata</b> della differenza di fine anno
 direttamente in Impostazioni → Gestioni a parte → <b>Crea una voce nuova</b>; Divisio dice se la voce entra nel 3%, nel 10% o in nessuno dei due (capitolo 10).</div>
 <div class="box nota novita"><b>Novità della versione 0.16:</b> le <b>gestioni a parte</b> (teatro, campi scuola, cinema…), facoltative:
@@ -316,7 +322,8 @@ Se qualcosa non va, <span class="bottone">Togli i movimenti caricati da UNIO</sp
     Se si sceglie prima la voce, Divisio propone la causale. Se voce e causale non vanno d'accordo, Divisio avvisa (in UNIO non si potrebbe registrare così).
     In <b>Sposta soldi</b>: dalla banca alla cassa è «PRE · Prelevamento in banca», dalla cassa alla banca «VER · Versamento in banca».
     L'elenco completo, con le voci di ogni causale, è in Impostazioni → <b>Vedi le causali e le loro voci</b>; le causali non si cambiano (in UNIO le decide la Diocesi).
-    Le causali del teatro (ETE, UTE) compaiono se sono accese le «Gestioni a parte»; in Divisio hanno anche la cassa e le banche.
+    Se la parrocchia ha creato in UNIO delle causali sue per una gestione a parte (per esempio per il teatro «ETE – Entrate Teatro» e «UTE – Uscite Teatro»),
+    le scriva in Impostazioni → <b>Gestioni a parte</b> → <b>Causali in UNIO per questa gestione</b>: compaiono in fondo all'elenco e in Divisio hanno anche la cassa e le banche.
     I tre testi di UNIO in Divisio: causale → <b>Causale</b>; commento («Descrizione») → <b>Che cos'è?</b>; commento di riga («Descrizione dettaglio») → <b>Dettaglio</b> di ogni riga.</td></tr>
   <tr><td>un'<b>uscita</b> (bollette, acquisti, rimborsi…)</td><td><span class="bottone">− Uscita</span>, come sopra.</td></tr>
   <tr><td>contanti versati in banca</td><td><span class="bottone">⇄ Sposta soldi</span>: da dove escono e dove arrivano.</td></tr>
@@ -424,21 +431,27 @@ Da quel momento, sotto ogni fattura «Saldata» compare <span class="bottone">Re
 È spenta: si accende in Impostazioni → <b>Gestioni a parte</b>. La regola (indicata dall'Economato per il teatro) è:</p>
 <ul>
   <li>spese e incassi della gestione <b>non sono uscite né entrate della parrocchia</b>, anche se passano dalla cassa o dalla banca della parrocchia:
-    vanno nel <b>conto della gestione</b> (per il teatro «Gestione teatro», P02-05-04, fra i Debiti diversi);</li>
-  <li>a <b>fine anno</b> solo la <b>differenza fra ricavi e costi</b> entra fra le entrate della parrocchia, nella voce scelta per quella gestione
-    (quale voce lo dice l'Economato; se la voce è fra le Entrate ordinarie, la differenza entra nel calcolo del 3%). Vedi il capitolo 13.</li>
+    vanno nel <b>conto della gestione</b> (per esempio «Gestione teatro», fra i Debiti diversi);</li>
+  <li>a <b>fine anno</b> solo la <b>differenza fra ricavi e costi</b> entra nel Rendiconto della parrocchia:
+    se è un <b>utile</b> fra le <b>entrate</b>, nella voce di entrata scelta per quella gestione
+    (se la voce è fra le Entrate ordinarie, l'utile entra nel calcolo del 3%);
+    se è una <b>perdita</b> fra le <b>uscite</b>, nella voce di uscita scelta per quella gestione. Quali voci usare lo dice l'Economato. Vedi il capitolo 13.</li>
 </ul>
 <ol>
-  <li>Chieda all'Economato in quale voce di entrata va la differenza di fine anno. Di solito nel piano dei conti non c'è ancora una voce apposta:
-    va creata, <b>in UNIO e in Divisio con lo stesso codice</b>.</li>
+  <li>Chieda all'Economato in quali voci vanno l'utile e la perdita di fine anno. Di solito nel piano dei conti non ci sono ancora voci apposta:
+    vanno create, <b>in UNIO e in Divisio con lo stesso codice</b>.</li>
   <li>Poi <b>in Divisio</b> → Impostazioni → <b>Gestioni a parte</b>: spunti <b>Ci sono gestioni a parte</b>, scriva il nome (es. «Campi scuola»)
     e scelga il conto: quello che c'è già oppure un conto nuovo «Gestione …». Controlli che il codice sia lo stesso di UNIO.</li>
-  <li>Per ogni gestione scelga la <b>voce di entrata per la differenza di fine anno</b>. Se non c'è, apra <b>Crea una voce nuova</b>:
-    scelga dentro quale voce del Rendiconto crearla (accanto a ognuna Divisio scrive se entra nel 3%, nel 10% o in nessuno dei due),
-    controlli il nome (es. «Ricavi gestione campi scuola») e clicchi <span class="bottone">Crea la voce</span>. Divisio le dà il primo numero libero:
+  <li>Per ogni gestione scelga le due voci di fine anno: <b>Se a fine anno c'è un utile: voce di entrata</b> e
+    <b>Se a fine anno c'è una perdita: voce di uscita</b>. Se una voce non c'è, apra <b>Crea una voce nuova di entrata (utile)</b>
+    oppure <b>Crea una voce nuova di uscita (perdita)</b>: scelga dentro quale voce del Rendiconto crearla (per le entrate Divisio scrive accanto
+    se entra nel 3%, nel 10% o in nessuno dei due), controlli il nome (es. «Ricavi gestione campi scuola», «Perdita gestione campi scuola»)
+    e clicchi <span class="bottone">Crea la voce</span>. Divisio le dà il primo numero libero:
     crei poi la stessa voce in UNIO, con lo stesso codice. Se in UNIO l'ha già creata con un altro numero, la aggiunga invece in Divisio da
-    Impostazioni → Piano dei conti → <b>+ Sottoconto</b> con quel numero.</li>
+    Impostazioni → Piano dei conti → <b>+ Sottoconto</b> con quel numero, poi la scelga.</li>
   <li>Se vuole, scriva le parole che indicano la gestione nelle fatture (es. «Sala della Comunità»): Divisio propone la gestione e chiede conferma.</li>
+  <li>Se in UNIO ha creato delle <b>causali apposta</b> per questa gestione, apra <b>Causali in UNIO per questa gestione</b> e le scriva uguali:
+    codice e nome per gli incassi (es. «ECS», «Entrate campi scuola») e per le spese. Compariranno in Registra, con il conto della gestione, la cassa e le banche.</li>
 </ol>
 <p>Da quel momento, per ogni fattura (e per ogni movimento della banca) Divisio chiede di chi è:</p>
 <ul>
@@ -447,9 +460,8 @@ Da quel momento, sotto ogni fattura «Saldata» compare <span class="bottone">Re
   <li><b>Al 50% con la gestione …</b>: il totale con l'IVA si divide a metà: una metà fra le uscite della parrocchia, l'altra nel conto della gestione.</li>
 </ul>
 <p>Divisio ricorda la scelta per ogni fornitore (e per ogni contatore di luce e gas). Gli incassi della gestione (per esempio i biglietti del teatro)
-si registrano nel suo conto da Banca, scegliendo «Della gestione …», oppure da Registra con le causali del teatro (ETE, UTE).
+si registrano nel suo conto da Banca, scegliendo «Della gestione …», oppure da Registra (con le causali della gestione, se le ha scritte).
 In <b>Inizio</b> il riquadro <b>Gestioni a parte</b> mostra, solo da vedere, incassi, spese e differenza dell'anno fino a oggi.</p>
-<div class="box avviso">Se una gestione è <b>in perdita</b> (i costi superano i ricavi), per ora Divisio non registra nulla: come si fa lo deve dire l'Economato.</div>
 
 <h2 id="banca">11. Estratti conto della banca <span class="chi">tutti</span></h2>
 <p>Invece di scrivere a mano i movimenti della banca, si può caricare l'<b>elenco dei movimenti</b> scaricato dalla banca online.
@@ -535,6 +547,8 @@ e i due modi non si mescolano nello stesso anno.</div>
   <li>Con il <b>secondo modo</b> del capitolo 12: ricopi a mano nel Rendiconto Parrocchiale di UNIO le cifre del <b>Rendiconto di gestione</b> di Divisio.</li>
   <li>Se ci sono <a href="#gestioni">gestioni a parte</a>: nel riquadro <b>Gestioni a parte: fine anno</b> scriva ricavi e costi definitivi di ogni gestione
     (per il teatro, quelli della commercialista; Divisio propone le sue cifre), la data e prema <span class="bottone">Registra la differenza</span>.
+    Divisio capisce da solo se è un <b>utile</b> (va fra le entrate, nella voce di entrata della gestione) o una <b>perdita</b>
+    (va fra le uscite, nella voce di uscita della gestione).
     Si fa <b>una volta sola</b> all'anno; la stessa registrazione va fatta anche in UNIO (a mano: non ha cassa né banca, quindi non è nel file per UNIO).
     Se serve correggerla: <span class="bottone">Togli questa registrazione</span> e la si rifà.</li>
   <li>Per il Consiglio per gli Affari Economici: <span class="bottone">Stampa / PDF</span>.</li>

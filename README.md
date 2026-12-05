@@ -8,6 +8,20 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.17.0 – Gestioni a parte: anche la perdita**
+- Ogni gestione ha due voci di fine anno: `voce` (entrata, per l'utile) e `perdita` (uscita, per la perdita): `[{conto, nome, voce, perdita, parole}]`.
+  Indicazione dell'Economato di Firenze per il teatro: utile in una voce di entrata (E01-05), perdita in una voce di uscita (U08-02), create da ogni parrocchia.
+- Rendiconto → «Gestioni a parte: fine anno»: utile = Dare conto gestione / Avere voce di entrata; perdita = Dare voce di uscita / Avere conto gestione.
+  La perdita non cambia il contributo diocesano.
+- Impostazioni → Gestioni a parte: scelta e «Crea una voce nuova» sia per l'entrata (utile) sia per l'uscita (perdita).
+- Causali delle gestioni configurabili: `causali: {entrata: {codice, descr}, uscita: {…}}` per ogni gestione; `impostaCausaliGestioni` (chiamata a ogni disegno
+  in `app.js`) le aggiunge in fondo all'elenco di `causali.js`, con il conto della gestione più cassa e banche. ETE e UTE tolte dall'elenco fisso (39 causali);
+  chi aveva la gestione su P02-05-04 senza causali salvate ritrova ETE/UTE. Le gestioni nuove partono senza causali.
+- Piano dei conti di partenza = quello che UNIO dà alle parrocchie di Firenze (letto il 5/12/2026), con i nomi di UNIO; corretti solo gli errori di scrittura
+  (Carità, Università, ristrutturazione, Bolli, Fornitore 1). Tolti P02-05-04 Gestione teatro e U08-02-10 Software (erano di una parrocchia).
+  Archivi esistenti (`aggiornaPianoDiPartenza` in `piano.js`): rinominate solo le voci mai toccate; P02-05-04 tolto solo se mai toccato, mai usato e non di una gestione;
+  U08-02-10 resta e prende il nome «Spese per software».
+
 **0.16.2 – Correzione Gestioni a parte**
 - Una gestione il cui conto è stato eliminato dal Piano dei conti non resta più nell'elenco (e una voce eliminata torna «da scegliere»); avviso prima di eliminare.
 - Il nome del conto della gestione si cambia anche dal riquadro della gestione.
@@ -21,7 +35,7 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
   = `[{conto, nome, voce, parole}]` (`js/dominio/gestioni.js`). Chi aveva già acceso il teatro ritrova «Teatro» (P02-05-04) con la voce di entrata che ha «teatr» nel nome.
 - Regola dell'Economato (Firenze, teatro): spese e incassi della gestione vanno nel suo conto (né entrate né uscite); a fine anno solo la differenza ricavi − costi
   entra nella voce scelta (creata da ogni parrocchia: in Impostazioni «Crea una voce nuova», primo numero libero nella voce del Rendiconto scelta; Divisio dice se entra nel 3% o nel 10%). Rendiconto → «Gestioni a parte: fine anno»
-  (movimento `chiusura-<conto>-<anno>`, Dare conto gestione / Avere voce). In perdita Divisio non registra nulla (in attesa dell'Economato).
+  (movimento `chiusura-<conto>-<anno>`, Dare conto gestione / Avere voce). In perdita Divisio non registrava nulla (dalla 0.17 sì: vedi sopra).
 - Fatture e Banca: scelte «Della parrocchia» / «Della gestione …» / «Al 50% con la gestione …» per ogni gestione (`quotaTeatro` + `gestione`);
   la parte della gestione si registra nel suo conto (prima della 0.16 non si registrava e il saldo della banca non tornava). Le rate pagate fra 0.8 e 0.15 restano com'erano.
 - Inizio: riquadro «Gestioni a parte: il … finora» (incassi, spese, differenza; solo da vedere).

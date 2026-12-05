@@ -4,7 +4,7 @@ import { creaBackup, leggiBackup, datiPerRipristino } from "../dominio/backup.js
 import { scritturaApertura, CONTO_PATRIMONIO } from "../dominio/scritture.js";
 import { parseEuro, formatDecimale } from "../dominio/importi.js";
 import { GRUPPI, VOCI, isCassaBanca, casseInOrdine, prossimoCodiceCassa, crescInDare, tipoDi, nuovoCodiceSottoconto, voce, gruppo, contiUsati } from "../dominio/piano.js";
-import { causaliPer, libera } from "../dominio/causali.js";
+import { causaliPer, libera, causaliDelleGestioni } from "../dominio/causali.js";
 import { esc, eur, oggiISO, scarica, toast, locale, opzioniConti, $ } from "./util.js";
 import { vistaCard as cardCondivisione, azioni as azioniCondivisione, condivisioneImpostata } from "./condivisione.js";
 import { teatro, gestioni, registraFatture, CHIAVE_REGISTRA } from "./fatture.js";
@@ -171,10 +171,11 @@ function elencoCausali(arch) {
     const v = [...c.voci, ...c.extra].map((k) => `${esc(nome(k))} <span class="codice">${k}</span>`).join(", ");
     return c.modo === "pd" ? v : `${v} + cassa o banca`;
   };
-  const tutte = causaliPer("pd", { teatro: teatro(arch).attivo });
+  const tutte = causaliPer("pd");
+  const diGestioni = tutte.filter((c) => c.gestione).length;
   return `<details data-chiave="elenco-causali"><summary>Vedi le causali e le loro voci (${tutte.length})</summary>
-    <p class="hint">Sono le causali della Diocesi di Firenze, come in UNIO. ${teatro(arch).attivo
-      ? "Le causali del teatro (ETE, UTE) in Divisio hanno anche la cassa e le banche." : "Le causali del teatro (ETE, UTE) compaiono se sono accese le «Gestioni a parte»."}
+    <p class="hint">Sono le causali della Diocesi di Firenze, come in UNIO. ${diGestioni
+      ? "In fondo ci sono anche quelle delle gestioni a parte, scritte nel riquadro «Gestioni a parte»: in Divisio hanno anche la cassa e le banche." : ""}
       Quelle segnate «solo partita doppia» si usano con «Sono pratico: usa la partita doppia».</p>
     <div class="scorri"><table class="righe"><tr><th>Causale</th><th>Tipo</th><th>Voci</th></tr>
       ${tutte.map((c) => `<tr><td><b>${esc(c.codice)}</b> · ${esc(c.descr)}</td><td>${esc(c.tipologia)}${c.modo === "pd" ? " <span class=\"hint\">(solo partita doppia)</span>" : ""}</td><td>${voci(c)}</td></tr>`).join("")}
@@ -201,7 +202,22 @@ function cardTeatro(arch) {
   const usati = new Set(gs.map((g) => g.conto));
   const altriPassivi = arch.contiAttivi().concat([...arch.conti.values()].filter((c) => c.attivo === false))
     .filter((c) => /^P\d/.test(c.codice) && !usati.has(c.codice)).sort((a, b) => a.codice.localeCompare(b.codice));
-  const voceEntrata = (g, i) => `<select data-cambia="gestioneVoce" data-i="${i}" aria-label="Voce di entrata per la differenza">${opzioniConti(arch.contiAttivi(), { tipi: ["E"], selezionato: g.voce, vuota: "— non ancora scelta —" })}</select>`;
+  const voceEntrata = (g, i) => `<select data-cambia="gestioneVoce" data-i="${i}" aria-label="Voce di entrata per l'utile">${opzioniConti(arch.contiAttivi(), { tipi: ["E"], selezionato: g.voce, vuota: "— non ancora scelta —" })}</select>`;
+  const voceUscita = (g, i) => `<select data-cambia="gestionePerdita" data-i="${i}" aria-label="Voce di uscita per la perdita">${opzioniConti(arch.contiAttivi(), { tipi: ["U"], selezionato: g.perdita, vuota: "— non ancora scelta —" })}</select>`;
+  // «Crea una voce nuova»: tipo "voce" (entrata, per l'utile) o "perdita" (uscita, per la perdita)
+  const creaVoce = (g, i, tipo) => {
+    const utile = tipo === "voce";
+    return `<details ${g[tipo] ? "" : "open"}><summary>Crea una voce nuova ${utile ? "di entrata (utile)" : "di uscita (perdita)"}</summary>
+      <div class="griglia g2">
+        <div><label class="campo" for="gv-${tipo}-${i}">Dentro la voce del Rendiconto</label>
+          <select id="gv-${tipo}-${i}"><option value="">— scelga —</option>${vociDelTipo(utile ? "E" : "U")}</select></div>
+        <div><label class="campo" for="gn-${tipo}-${i}">Nome della voce nuova</label>
+          <input id="gn-${tipo}-${i}" type="text" value="${esc(`${utile ? "Ricavi" : "Perdita"} gestione ${g.nome.toLowerCase()}`)}"></div>
+      </div>
+      <p class="hint">Divisio le dà il primo numero libero dentro la voce scelta e la sceglie per questa gestione.</p>
+      <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="creaVoceGestione" data-tipo="${tipo}" data-i="${i}">Crea la voce</button></div>
+    </details>`;
+  };
   return `<div class="card"><h3>Gestioni a parte</h3>
     <p class="hint">Solo per le parrocchie che hanno attività con conti propri, per esempio un <b>teatro</b>, un cinema o i <b>campi scuola</b>.
       Se non serve, la lasci spenta: non comparirà da nessuna parte.</p>
@@ -214,10 +230,11 @@ function cardTeatro(arch) {
         <li>Per ogni fattura (e per ogni movimento della banca) Divisio chiede di chi è: <b>della parrocchia</b>, <b>della gestione</b>
           oppure <b>al 50%</b> (metà fra le uscite della parrocchia, metà nel conto della gestione). Ricorda la scelta per ogni fornitore.</li>
         <li>A <b>fine anno</b>, nella pagina Rendiconto, si scrivono ricavi e costi della gestione: <b>solo la differenza</b>
-          entra fra le entrate della parrocchia, nella voce scelta qui sotto.</li>
+          entra nel Rendiconto della parrocchia: se è un <b>utile</b> fra le entrate, se è una <b>perdita</b> fra le uscite,
+          nelle due voci scelte qui sotto.</li>
       </ol>
-      <p class="hint">Quale voce di entrata usare per la differenza lo dice l'Economato. Se nel piano dei conti non c'è,
-        la può creare qui, con «Crea una voce nuova». Lo stesso conto e la stessa voce devono esserci anche in UNIO, con lo stesso codice:
+      <p class="hint">Quali voci usare lo dice l'Economato. Se nel piano dei conti non ci sono,
+        le può creare qui, con «Crea una voce nuova». Lo stesso conto e le stesse voci devono esserci anche in UNIO, con lo stesso codice:
         se in UNIO li ha già creati con un numero diverso, li aggiunga qui in «Piano dei conti» con quel numero e poi li scelga.</p>
       ${gs.map((g, i) => `<div class="voce-carico">
         <div class="griglia g2">
@@ -226,22 +243,26 @@ function cardTeatro(arch) {
           <div><label class="campo">Conto della gestione</label>
             <div class="riga"><input type="text" value="${esc(arch.nomeConto(g.conto))}" data-cambia="rinomina" data-codice="${esc(g.conto)}" aria-label="Nome del conto ${esc(g.conto)}">
               <span class="codice">${esc(g.conto)}</span></div></div>
-          <div><label class="campo">Voce di entrata per la differenza di fine anno</label>${voceEntrata(g, i)}
+          <div><label class="campo">Se a fine anno c'è un utile: voce di entrata</label>${voceEntrata(g, i)}
             ${g.voce ? `<div class="hint">${spiegaContributo(g.voce)}</div>` : ""}</div>
+          <div><label class="campo">Se a fine anno c'è una perdita: voce di uscita</label>${voceUscita(g, i)}</div>
           <div><label class="campo" for="g-parole-${i}">Parole che la indicano nelle fatture (facoltativo)</label>
             <input id="g-parole-${i}" type="text" value="${esc(g.parole.join(", "))}" placeholder="es. Sala della Comunità, teatro" data-cambia="gestioneParole" data-i="${i}"></div>
         </div>
-        ${g.voce ? "" : `<div class="avviso piccola">Manca la voce di entrata: senza, a fine anno la differenza non si può registrare.</div>`}
-        <details ${g.voce ? "" : "open"}><summary>Crea una voce nuova</summary>
-          <div class="griglia g2">
-            <div><label class="campo" for="gv-voce-${i}">Dentro la voce del Rendiconto</label>
-              <select id="gv-voce-${i}"><option value="">— scelga —</option>${vociEntrata()}</select></div>
-            <div><label class="campo" for="gv-nome-${i}">Nome della voce nuova</label>
-              <input id="gv-nome-${i}" type="text" value="${esc(`Ricavi gestione ${g.nome.toLowerCase()}`)}"></div>
-          </div>
-          <p class="hint">Divisio le dà il primo numero libero dentro la voce scelta e la sceglie per questa gestione.</p>
-          <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="creaVoceGestione" data-i="${i}">Crea la voce</button></div>
+        <details ${g.causali.entrata.codice || g.causali.uscita.codice ? "open" : ""}><summary>Causali in UNIO per questa gestione (facoltativo)</summary>
+          <p class="hint">Solo se in UNIO ha creato delle causali apposta per questa gestione (per esempio per il teatro «ETE – Entrate Teatro»
+            e «UTE – Uscite Teatro»): le scriva qui uguali, codice e nome. In Registra compariranno fra le causali, con il conto della gestione, la cassa e le banche.</p>
+          ${[["entrata", "Per gli incassi"], ["uscita", "Per le spese"]].map(([modo, titolo]) => `<div class="griglia g2">
+            <div><label class="campo" for="gc-${modo}-c-${i}">${titolo}: codice</label>
+              <input id="gc-${modo}-c-${i}" type="text" maxlength="8" value="${esc(g.causali[modo].codice)}" placeholder="es. ${modo === "entrata" ? "ECS" : "UCS"}" data-cambia="gestioneCausale" data-i="${i}" data-modo="${modo}" data-campo="codice"></div>
+            <div><label class="campo" for="gc-${modo}-d-${i}">${titolo}: nome</label>
+              <input id="gc-${modo}-d-${i}" type="text" value="${esc(g.causali[modo].descr)}" placeholder="es. ${modo === "entrata" ? "Entrate" : "Uscite"} ${esc(g.nome.toLowerCase())}" data-cambia="gestioneCausale" data-i="${i}" data-modo="${modo}" data-campo="descr"></div>
+          </div>`).join("")}
         </details>
+        ${g.voce ? "" : `<div class="avviso piccola">Manca la voce di entrata: senza, a fine anno un utile non si può registrare.</div>`}
+        ${g.perdita ? "" : `<div class="avviso piccola">Manca la voce di uscita: senza, a fine anno una perdita non si può registrare.</div>`}
+        ${creaVoce(g, i, "voce")}
+        ${creaVoce(g, i, "perdita")}
         <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="togliGestione" data-i="${i}">Togli dall'elenco</button></div>
       </div>`).join("") || `<p class="hint">Nessuna gestione: ne aggiunga una qui sotto.</p>`}
       <h4>Aggiungi una gestione</h4>
@@ -256,10 +277,10 @@ function cardTeatro(arch) {
   </div>`;
 }
 
-/** Le voci del Rendiconto di tipo Entrate, con la percentuale del contributo diocesano. */
-const vociEntrata = () => VOCI.filter((v) => v.tipo === "E").map((v) => {
+/** Le voci del Rendiconto di un tipo (E o U); per le entrate anche la percentuale del contributo diocesano. */
+const vociDelTipo = (tipo) => VOCI.filter((v) => v.tipo === tipo).map((v) => {
   const p = percentualeContributo(v.codice);
-  return `<option value="${v.codice}">${v.codice} ${esc(v.nome)} — ${p ? `entra nel ${p}%` : "fuori dal contributo"}</option>`;
+  return `<option value="${v.codice}">${v.codice} ${esc(v.nome)}${tipo === "E" ? ` — ${p ? `entra nel ${p}%` : "fuori dal contributo"}` : ""}</option>`;
 }).join("");
 /** Frase sul contributo diocesano per un sottoconto di entrata. */
 function spiegaContributo(codice) {
@@ -435,6 +456,18 @@ export const cambia = {
   },
   async gestioneNome(el, ev, ctx) { await cambiaGestione(ctx, el, { nome: el.value.trim() || "senza nome" }); },
   async gestioneVoce(el, ev, ctx) { await cambiaGestione(ctx, el, { voce: el.value }); ctx.aggiorna(); },
+  async gestioneCausale(el, ev, ctx) {
+    const g = gestioni(ctx.arch)[Number(el.dataset.i)];
+    if (!g) return;
+    const { modo, campo } = el.dataset;
+    const valore = campo === "codice" ? el.value.trim().toUpperCase() : el.value.trim();
+    const causali = { ...g.causali, [modo]: { ...g.causali[modo], [campo]: valore } };
+    await cambiaGestione(ctx, el, { causali });
+    if (causali[modo].codice && causali[modo].descr && !causaliDelleGestioni([{ ...g, causali }]).some((c) => c.modo === modo))
+      toast("Questa causale ha lo stesso codice o nome di una della Diocesi: ne scelga un altro");
+    ctx.aggiorna();
+  },
+  async gestionePerdita(el, ev, ctx) { await cambiaGestione(ctx, el, { perdita: el.value }); ctx.aggiorna(); },
   async gestioneParole(el, ev, ctx) { await cambiaGestione(ctx, el, { parole: el.value.split(",").map((p) => p.trim()).filter(Boolean) }); },
   autore(el, ev, ctx) { const n = el.value.trim(); locale.scrivi("autore", n); ctx.arch.impostaAutore(n); toast("Nome salvato ✓"); },
   async parrocchia(el, ev, ctx) {
@@ -490,23 +523,25 @@ export const azioni = {
       conto = nuovoCodice(conti);
       await ctx.arch.salvaConto({ codice: conto, nome: `Gestione ${nome.toLowerCase()}`, attivo: true });
     } else if (conti.get(conto)?.attivo === false) await ctx.arch.salvaConto({ codice: conto, attivo: true });
-    await salvaGestioni(ctx, [...gestioni(ctx.arch), { conto, nome, voce: "", parole: [] }], `Gestione a parte «${nome}» aggiunta`);
-    toast(`Aggiunta la ${nomeGestione({ nome })} ✓ Scelga la voce di entrata per la differenza.`);
+    await salvaGestioni(ctx, [...gestioni(ctx.arch), { conto, nome, voce: "", perdita: "", parole: [], causali: { entrata: { codice: "", descr: "" }, uscita: { codice: "", descr: "" } } }], `Gestione a parte «${nome}» aggiunta`);
+    toast(`Aggiunta la ${nomeGestione({ nome })} ✓ Scelga le voci per l'utile e per la perdita.`);
     ctx.aggiorna();
   },
   async creaVoceGestione(el, ev, ctx) {
     const i = Number(el.dataset.i);
+    const tipo = el.dataset.tipo === "perdita" ? "perdita" : "voce";
     const g = gestioni(ctx.arch)[i];
-    const dentro = $(`#gv-voce-${i}`)?.value;
-    const nome = $(`#gv-nome-${i}`)?.value.trim();
+    const dentro = $(`#gv-${tipo}-${i}`)?.value;
+    const nome = $(`#gn-${tipo}-${i}`)?.value.trim();
     if (!g) return;
     if (!dentro) { toast("Scelga dentro quale voce del Rendiconto crearla"); return; }
     if (!nome) { toast("Scriva il nome della voce nuova"); return; }
     const codice = nuovoCodiceSottoconto(dentro, ctx.arch.conti.keys());
     if (!codice) { toast("Questa voce ha già 99 sottoconti"); return; }
-    if (!confirm(`Creare la voce «${nome}» con il codice ${codice}?\n\n${spiegaContributo(codice)}\nRicordi di crearla anche in UNIO, con lo stesso codice.`)) return;
+    const nota = tipo === "voce" ? `${spiegaContributo(codice)}\n` : "È una voce di uscita: la perdita della gestione entrerà fra le uscite.\n";
+    if (!confirm(`Creare la voce «${nome}» con il codice ${codice}?\n\n${nota}Ricordi di crearla anche in UNIO, con lo stesso codice.`)) return;
     await ctx.arch.salvaConto({ codice, nome, attivo: true });
-    await cambiaGestione(ctx, el, { voce: codice });
+    await cambiaGestione(ctx, el, { [tipo]: codice });
     toast(`Voce ${codice} creata e scelta per la ${nomeGestione(g)} ✓`);
     ctx.aggiorna();
   },

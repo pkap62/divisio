@@ -3,7 +3,7 @@
 // computer si potranno unire (vedi dominio/unione.js).
 
 import * as db from "./db.js";
-import { sottocontiIniziali, cassePredefiniteDaTogliere, contiVisibili } from "../dominio/piano.js";
+import { sottocontiIniziali, cassePredefiniteDaTogliere, aggiornaPianoDiPartenza, contiVisibili } from "../dominio/piano.js";
 import { nuovoId, nuovoIstante, piuRecente, CHIAVI } from "../dominio/unione.js";
 
 // I sottoconti di partenza hanno una data "antica": qualunque modifica dell'utente vince.
@@ -30,10 +30,8 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
 
   await ricarica();
   if (stato.conti.size === 0) {
-    // Sottoconti che ogni parrocchia sceglie se usare: all'inizio non sono in uso.
-    // Gestione teatro (Piano dei conti → "in uso"). Le banche (anche PayPal) si aggiungono da Impostazioni → Cassa e banche.
-    const DA_SCEGLIERE = ["P02-05-04"];
-    const iniziali = sottocontiIniziali().map((c) => ({ ...c, ...(DA_SCEGLIERE.includes(c.codice) ? { attivo: false } : {}), modificatoIl: ORIGINE, autore: "Divisio" }));
+    // Le banche (anche PayPal) si aggiungono da Impostazioni → Cassa e banche; le gestioni a parte da Impostazioni → Gestioni a parte.
+    const iniziali = sottocontiIniziali().map((c) => ({ ...c, modificatoIl: ORIGINE, autore: "Divisio" }));
     await db.scriviMolti(conn, "conti", iniziali);
     await ricarica();
   }
@@ -44,6 +42,21 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
   if (daTogliere.length) {
     await db.scriviMolti(conn, "conti", daTogliere.map((c) => ({ ...c, eliminato: true, attivo: false, modificatoIl: nuovoIstante(c.modificatoIl), autore: "Divisio" })));
     await ricarica();
+  }
+
+  // Dalla 0.17 il piano di partenza ha i nomi di UNIO e non ha più «Gestione teatro» né «Software»:
+  // si aggiornano solo le voci che nessuno ha mai toccato (vedi aggiornaPianoDiPartenza).
+  {
+    const imp = (k) => stato.impostazioni.get(k);
+    const gestioni = imp("gestioni")?.valore;
+    const protetti = new Set(Array.isArray(gestioni) ? gestioni.map((g) => g?.conto) : []);
+    if (imp("teatro")?.valore?.attivo) protetti.add("P02-05-04");
+    const { rinominare, togliere } = aggiornaPianoDiPartenza(stato.conti, stato.movimenti.values(), ORIGINE, protetti);
+    const cambi = [
+      ...rinominare.map((c) => ({ ...c, modificatoIl: nuovoIstante(c.modificatoIl), autore: "Divisio" })),
+      ...togliere.map((c) => ({ ...c, eliminato: true, attivo: false, modificatoIl: nuovoIstante(c.modificatoIl), autore: "Divisio" })),
+    ];
+    if (cambi.length) { await db.scriviMolti(conn, "conti", cambi); await ricarica(); }
   }
 
   const marca = (precedente) => ({ modificatoIl: nuovoIstante(precedente?.modificatoIl), autore: chi });

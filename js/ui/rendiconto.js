@@ -7,7 +7,7 @@ import { GRUPPI, VOCI, voceDi } from "../dominio/piano.js";
 import { parseEuro, formatDecimale } from "../dominio/importi.js";
 import { esc, eur, cellaEuro, scarica, toast, dataIt, oggiISO } from "./util.js";
 import { gestioni } from "./fatture.js";
-import { situazioneGestione, movimentoChiusura, restoDopoChiusura, idChiusura, nomeGestione } from "../dominio/gestioni.js";
+import { situazioneGestione, movimentoChiusura, restoDopoChiusura, idChiusura, nomeGestione, chiusuraInUtile } from "../dominio/gestioni.js";
 import { verificaMovimento } from "../dominio/scritture.js";
 
 let unio = null;   // CSV di UNIO caricato: { anno, nomeFile, voci }. Il confronto si ricalcola a ogni visualizzazione.
@@ -137,38 +137,46 @@ export function vista(ctx) {
   ${vistaInvio(ctx, invio)}`;
 }
 
-/** Fine anno delle gestioni a parte: la differenza ricavi − costi entra fra le entrate della parrocchia. */
+/** Fine anno delle gestioni a parte: la differenza ricavi − costi entra fra le entrate (utile) o fra le uscite (perdita). */
 function vistaGestioni(ctx) {
   const gs = gestioni(ctx.arch);
   if (!gs.length) return "";
   const tutti = ctx.arch.movimenti();
   return `<div class="card solo-schermo" id="gestioni"><h3>Gestioni a parte: fine anno ${ctx.anno}</h3>
     <p class="hint">Durante l'anno spese e incassi di ogni gestione stanno nel suo conto e non contano nel Rendiconto.
-      A fine anno solo la <b>differenza fra ricavi e costi</b> entra fra le entrate della parrocchia. Si registra una volta sola, con le cifre definitive
+      A fine anno solo la <b>differenza fra ricavi e costi</b> entra nel Rendiconto: fra le <b>entrate</b> se è un utile,
+      fra le <b>uscite</b> se è una perdita. Si registra una volta sola, con le cifre definitive
       (per il teatro, quelle date dalla commercialista). Le stesse cifre vanno registrate anche in UNIO.</p>
     ${gs.map((g, i) => {
       const s = situazioneGestione(tutti, ctx.anno, g.conto);
-      const voce = g.voce ? `${esc(ctx.arch.nomeConto(g.voce))} <span class="codice">${esc(g.voce)}</span>` : "";
+      const nomeVoce = (c) => (c ? `${esc(ctx.arch.nomeConto(c))} <span class="codice">${esc(c)}</span>` : "");
       const testa = `<h4>${esc(g.nome)}</h4>
         <p class="hint">Nel conto ${esc(ctx.arch.nomeConto(g.conto))} (${esc(g.conto)}) secondo Divisio, nel ${ctx.anno}: incassi ${eur(s.incassi)}, spese ${eur(s.spese)}, differenza <b>${eur(s.differenza)}</b>.</p>`;
       if (s.chiusura) {
         const c = s.chiusura.chiusura ?? {};
         const resto = restoDopoChiusura(s);
+        const utile = chiusuraInUtile(s.chiusura);
+        const dove = s.chiusura.righe.find((r) => r.conto !== g.conto)?.conto ?? "";
         return `<div class="voce-carico">${testa}
-          <div class="ok">✓ Registrata il ${dataIt(s.chiusura.data)}: ricavi ${eur(c.ricavi ?? 0)} − costi ${eur(c.costi ?? 0)} = <b>${eur((c.ricavi ?? 0) - (c.costi ?? 0))}</b>
-            entrata in ${esc(ctx.arch.nomeConto(s.chiusura.righe.find((r) => r.avere)?.conto ?? ""))}.</div>
+          <div class="ok">✓ Registrata il ${dataIt(s.chiusura.data)}: ricavi ${eur(c.ricavi ?? 0)} − costi ${eur(c.costi ?? 0)} = <b>${eur((c.ricavi ?? 0) - (c.costi ?? 0))}</b>,
+            ${utile ? "utile entrato fra le entrate in" : "perdita entrata fra le uscite in"} ${nomeVoce(dove)}.</div>
           ${resto ? `<p class="hint">Nel conto della gestione restano ${eur(resto)}: sono incassi o spese non ancora arrivati o pagati, oppure differenze con le cifre definitive.</p>` : ""}
           <div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="togliChiusura" data-i="${i}">Togli questa registrazione</button></div></div>`;
       }
-      if (!g.voce) return `<div class="voce-carico">${testa}<div class="avviso">Manca la voce di entrata per la differenza: la scelga in
-        <a href="#" data-azione="vai" data-pagina="impostazioni">Impostazioni → Gestioni a parte</a>.</div></div>`;
+      const manca = [!g.voce && "la voce di entrata per l'utile", !g.perdita && "la voce di uscita per la perdita"].filter(Boolean);
+      const avvisoManca = manca.length ? `<div class="avviso${manca.length === 1 ? " piccola" : ""}">Manca ${manca.join(" e ")}: la scelga in
+        <a href="#" data-azione="vai" data-pagina="impostazioni">Impostazioni → Gestioni a parte</a>.</div>` : "";
+      if (!g.voce && !g.perdita) return `<div class="voce-carico">${testa}${avvisoManca}</div>`;
       return `<div class="voce-carico">${testa}
         <div class="griglia g4">
           <div><label class="campo" for="gr-${i}">Ricavi</label><input id="gr-${i}" type="text" inputmode="decimal" class="n" value="${formatDecimale(s.incassi)}"></div>
           <div><label class="campo" for="gc-${i}">Costi</label><input id="gc-${i}" type="text" inputmode="decimal" class="n" value="${formatDecimale(s.spese)}"></div>
           <div><label class="campo" for="gd-${i}">Data</label><input id="gd-${i}" type="date" value="${ctx.anno}-12-31"></div>
         </div>
-        <p class="hint">Le cifre proposte sono quelle di Divisio: le corregga con quelle definitive. La differenza andrà in ${voce}.</p>
+        <p class="hint">Le cifre proposte sono quelle di Divisio: le corregga con quelle definitive.
+          ${g.voce ? `Se è un utile andrà fra le entrate, in ${nomeVoce(g.voce)}.` : ""}
+          ${g.perdita ? `Se è una perdita andrà fra le uscite, in ${nomeVoce(g.perdita)}.` : ""}</p>
+        ${avvisoManca}
         <div class="riga-bottoni stretta"><button class="btn piccolo" data-azione="chiudiGestione" data-i="${i}">Registra la differenza</button></div></div>`;
     }).join("")}
   </div>`;
@@ -268,14 +276,17 @@ export const azioni = {
     catch (e) { alert(e.message); return; }
     const err = verificaMovimento(m, { conti: ctx.arch.conti, anno: ctx.anno });
     if (err.length) { alert(err[0]); return; }
-    if (!confirm(`${g.nome}, anno ${ctx.anno}: ricavi ${eur(ricavi)} − costi ${eur(costi)} = ${eur(ricavi - costi)}.\n\nQuesta differenza entra fra le entrate della parrocchia (${ctx.arch.nomeConto(g.voce)}). Registrare?`)) return;
+    const utile = ricavi > costi;
+    const dove = utile ? `È un utile: entra fra le entrate della parrocchia (${ctx.arch.nomeConto(g.voce)}, ${g.voce}).`
+      : `È una perdita: entra fra le uscite della parrocchia (${ctx.arch.nomeConto(g.perdita)}, ${g.perdita}).`;
+    if (!confirm(`${g.nome}, anno ${ctx.anno}: ricavi ${eur(ricavi)} − costi ${eur(costi)} = ${eur(ricavi - costi)}.\n\n${dove} Registrare?`)) return;
     await ctx.arch.salvaMovimento(m);
-    toast(`Differenza della ${nomeGestione(g)} registrata ✓`);
+    toast(`${utile ? "Utile" : "Perdita"} della ${nomeGestione(g)} registrat${utile ? "o" : "a"} ✓`);
     ctx.aggiorna();
   },
   async togliChiusura(el, ev, ctx) {
     const g = gestioni(ctx.arch)[Number(el.dataset.i)];
-    if (!g || !confirm(`Togliere la registrazione di fine anno della ${nomeGestione(g)}? La differenza non sarà più fra le entrate del ${ctx.anno}.`)) return;
+    if (!g || !confirm(`Togliere la registrazione di fine anno della ${nomeGestione(g)}? La differenza non sarà più nel Rendiconto del ${ctx.anno}.`)) return;
     await ctx.arch.eliminaMovimento(idChiusura(g.conto, ctx.anno));
     toast("Registrazione tolta ✓ (si può annullare con «↶ Annulla»)");
     ctx.aggiorna();

@@ -7,6 +7,9 @@
 // Gestione causali, novembre 2026), con i codici delle voci del Rendiconto: valgono tutti i sottoconti della voce,
 // così funziona anche con i sottoconti rinominati o aggiunti da ogni parrocchia. Le casse e le banche valgono tutte.
 // La causale si salva come in UNIO: con la sua descrizione (es. "Offerte ordinarie").
+//
+// Le causali che una parrocchia crea in UNIO per una sua gestione a parte (per il teatro, per esempio, ETE ed UTE)
+// non sono qui: si scrivono in Impostazioni → Gestioni a parte e Divisio le aggiunge con impostaCausaliGestioni.
 
 import { isCassaBanca } from "./piano.js";
 
@@ -24,7 +27,6 @@ entrata|Entrate straordinarie|EEA|Eredità e alienazioni|E02-03
 entrata|Entrate straordinarie|EOS|Offerte e contr. Straordinari|E02-01,E02-02
 entrata|Entrate straordinarie|SMU|Sottoscrizione Mutuo|P01-01
 entrata|Entrate varie|EAF|Locazioni immobili|E03-01
-entrata|Entrate Att. Commerciali|ETE|Entrate Teatro|P02-05-04||teatro
 uscita|Uscite ordinarie|PTD|Pagamento tassa diocesana|P02-04|U08-02-07
 uscita|Uscite ordinarie|UAC|Spese per attività caritative|U01-03
 uscita|Uscite ordinarie|UAM|Acquisto mobili e strumentazioni|U04-01|U08-02-07
@@ -43,7 +45,6 @@ uscita|Uscite ordinarie|URI|Rimborsi|U02-03|U08-02-07
 uscita|Uscite ordinarie|UST|Stipendi|U02-01|U08-02-07
 uscita|Uscite ordinarie|UUT|Utenze|U08-01|U08-02-07
 uscita|Uscite finanziarie|PTFR|Pagamento TFR|P03-02-01|U08-02-07
-uscita|Uscite Att. Commerciali|UTE|Uscite Teatro|P02-05-04||teatro
 spostamento|Uscite finanziarie|PRE|Prelevamento in banca|
 spostamento|Uscite finanziarie|VER|Versamento in banca|
 pd|Movimento finanziario|ATFR|Accantonamento TFR|U10-02-01,P03-02-01
@@ -59,17 +60,42 @@ pd|Generico|AC|APERTURA E CHIUSURA ESERCIZIO|
 
 const lista = (s) => (s ? s.split(",").map((x) => x.trim()).filter(Boolean) : []);
 
-/** Tutte le causali: { codice, descr, modo, tipologia, voci, extra, teatro }. */
+/** Le causali della Diocesi: { codice, descr, modo, tipologia, voci, extra }. */
 export const CAUSALI = ELENCO.trim().split("\n").map((riga) => {
-  const [modo, tipologia, codice, descr, voci, extra, teatro] = riga.split("|");
-  return { codice, descr, modo, tipologia, voci: lista(voci), extra: lista(extra), teatro: teatro === "teatro" };
+  const [modo, tipologia, codice, descr, voci, extra] = riga.split("|");
+  return { codice, descr, modo, tipologia, voci: lista(voci), extra: lista(extra) };
 });
 
 const norm = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-const PER_TESTO = new Map(CAUSALI.flatMap((c) => [[norm(c.descr), c], [norm(c.codice), c], [norm(`${c.codice} - ${c.descr}`), c]]));
+const perTesto = (elenco) => new Map(elenco.flatMap((c) => [[norm(c.descr), c], [norm(c.codice), c], [norm(`${c.codice} - ${c.descr}`), c]]));
+const PER_TESTO = perTesto(CAUSALI);
 
-/** La causale scritta in un movimento (descrizione come in UNIO, oppure il codice): null se non è tra quelle di UNIO. */
-export const causaleDa = (testo) => PER_TESTO.get(norm(testo)) ?? null;
+/* Causali delle gestioni a parte (scritte da ogni parrocchia): valgono per il conto della gestione, con cassa e banche. */
+let DELLE_GESTIONI = [];
+let PER_TESTO_GESTIONI = new Map();
+
+/**
+ * Causali delle gestioni a parte, da gestioni = [{conto, nome, causali: {entrata: {codice, descr}, uscita: {codice, descr}}}].
+ * Una causale con lo stesso codice o nome di una della Diocesi non si aggiunge. Restituisce l'elenco.
+ */
+export function causaliDelleGestioni(gestioni = []) {
+  const fuori = [];
+  for (const g of gestioni) for (const modo of ["entrata", "uscita"]) {
+    const c = g?.causali?.[modo];
+    const codice = String(c?.codice ?? "").trim(), descr = String(c?.descr ?? "").trim();
+    if (!codice || !descr || PER_TESTO.has(norm(codice)) || PER_TESTO.has(norm(descr))) continue;
+    fuori.push({ codice, descr, modo, tipologia: `${modo === "entrata" ? "Entrate" : "Uscite"} gestione ${g.nome}`, voci: [g.conto], extra: [], gestione: g.conto });
+  }
+  return fuori;
+}
+/** Le causali delle gestioni a parte valgono da qui in avanti (si chiama a ogni disegno della pagina). */
+export function impostaCausaliGestioni(gestioni) {
+  DELLE_GESTIONI = causaliDelleGestioni(gestioni);
+  PER_TESTO_GESTIONI = perTesto(DELLE_GESTIONI);
+}
+
+/** La causale scritta in un movimento (descrizione come in UNIO, oppure il codice): null se non è tra quelle conosciute. */
+export const causaleDa = (testo) => PER_TESTO.get(norm(testo)) ?? PER_TESTO_GESTIONI.get(norm(testo)) ?? null;
 
 /** Come si mostra: "EOO · Offerte ordinarie" (se non è tra quelle di UNIO, il testo com'è). */
 export function etichettaCausale(testo) {
@@ -79,10 +105,10 @@ export function etichettaCausale(testo) {
 
 /**
  * Causali da scegliere per un tipo di movimento: "entrata", "uscita", "spostamento" o "pd" (in partita doppia tutte).
- * Quelle del teatro solo se la parrocchia ha acceso la funzione del teatro (opz.teatro).
+ * Dopo quelle della Diocesi, quelle delle gestioni a parte (se ci sono).
  */
-export function causaliPer(tipo, { teatro = false } = {}) {
-  return CAUSALI.filter((c) => (tipo === "pd" || c.modo === tipo) && (teatro || !c.teatro));
+export function causaliPer(tipo) {
+  return [...CAUSALI, ...DELLE_GESTIONI].filter((c) => tipo === "pd" || c.modo === tipo);
 }
 
 /** Questa causale libera tutti i conti? (es. "Movimento di prima nota") */
@@ -116,9 +142,9 @@ const pulita = (s) => String(s ?? "").trim();
  * purché sia tra quelle di UNIO e ammetta la voce; poi la causale di UNIO che ha quella voce fra le sue (non fra quelle in più).
  * tipo: "entrata" | "uscita".
  */
-export function causaleProposta(voce, tipo, movimenti = [], opz = {}) {
+export function causaleProposta(voce, tipo, movimenti = []) {
   if (!voce) return "";
-  const scelte = causaliPer(tipo, opz);
+  const scelte = causaliPer(tipo);
   const usata = usataPiuSpesso(movimenti, (m) => m.righe.some((r) => r.conto === voce), (t) => {
     const c = causaleDa(t);
     return c && scelte.includes(c) && contoAmmesso(c, voce);

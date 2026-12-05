@@ -7,7 +7,7 @@ import { sottocontiIniziali } from "../js/dominio/piano.js";
 import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO } from "./esempi/estratti.js";
 
 const BANCA = "A02-01-02";
-const conti = new Map([...sottocontiIniziali(), { codice: BANCA, nome: "Banca Esempio" }].map((c) => [c.codice, c]));
+const conti = new Map([...sottocontiIniziali(), { codice: BANCA, nome: "Banca Esempio" }, { codice: "P02-05-04", nome: "Gestione teatro" }].map((c) => [c.codice, c]));
 const attivi = new Set(conti.keys());
 const base = { cassa: BANCA, contiAttivi: attivi, casse: ["A02-01-01", BANCA] };
 const leggi = (testo) => leggiEstratto(tabellaDaTesto(testo));
