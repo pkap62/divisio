@@ -3,17 +3,24 @@
 import { scritturaSemplice, scritturaPiuVoci, verificaMovimento, analizza } from "../dominio/scritture.js";
 import { parseEuro, formatDecimale, formatEuro } from "../dominio/importi.js";
 import { isCassaBanca, casseInOrdine, tipoDi } from "../dominio/piano.js";
-import { esc, eur, dataIt, dataPerAnno, opzioniConti, rendicontoInviato, toast, $ } from "./util.js";
+import { esc, eur, dataIt, dataPerAnno, oggiISO, opzioniConti, rendicontoInviato, toast, $ } from "./util.js";
+import { interpretaFrase, controllaPrimaDiConfermare } from "../dominio/dettato.js";
+import { motoreDettatura } from "../dati/dettatura.js";
 import { tabellaRighe } from "./elenco.js";
 import { causaleProposta, causaleDa, causaliPer, contoAmmesso, causalePerSpostamento, etichettaCausale } from "../dominio/causali.js";
 
 let F = null;   // stato del modulo in compilazione
+// riquadro «Detta registrazione»: aperto, frase, ascolto in corso ({ferma}), errore
+const P = { aperto: false, testo: "", ascolto: null, errore: "" };
 
 const casse = (arch) => casseInOrdine(arch.contiAttivi());
 const rigaVuota = () => ({ conto: "", dare: "", avere: "" });
 const vuotaVoce = () => ({ voce: "", cerca: "", importo: "", nota: "" });
 /** Causale come in UNIO: facoltativa, si accende in Impostazioni. */
 export const conCausale = (arch) => Boolean(arch.impostazione("causale-unio", false));
+/** «Detta registrazione»: facoltativa, si accende in Impostazioni. */
+export const CHIAVE_DETTATO = "dettato";
+export const conDettato = (arch) => Boolean(arch.impostazione(CHIAVE_DETTATO, false));
 /** La causale scelta, se è accesa ed è tra quelle di UNIO (decide quali voci si possono scegliere). */
 const causaleScelta = (ctx) => (conCausale(ctx.arch) ? causaleDa(F.causale) : null);
 const tipoCausali = () => (F.modo === "pd" ? "pd" : F.tipo);
@@ -165,11 +172,11 @@ function righeVoci(ctx) {
       ${piu ? `<div class="riga"><b class="spazio">Riga ${i + 1}</b><button class="btn pericolo piccolo" data-azione="togliVoce" data-i="${i}" aria-label="Togli la riga ${i + 1}">✕ Togli</button></div>` : ""}
       <label class="campo" for="f-voce-${i}">Voce</label>
       <div class="griglia voce"><input type="search" placeholder="Cerca la voce, es. funerali" value="${esc(v.cerca)}" data-input="cerca" data-i="${i}" aria-label="Cerca la voce della riga ${i + 1}">
-        <select id="f-voce-${i}" data-cambia="voce" data-i="${i}">${opzioniVoce(ctx, i)}</select></div>
+        <select id="f-voce-${i}" class="${i === 0 ? daControllare("voce").trim() : ""}" data-cambia="voce" data-i="${i}">${opzioniVoce(ctx, i)}</select></div>
       <div class="griglia dettaglio">
         <div><label class="campo" for="f-nota-${i}">Dettaglio (facoltativo)</label><input id="f-nota-${i}" type="text" value="${esc(v.nota)}" data-input="nota" data-i="${i}"
           placeholder="${F.tipo === "entrata" ? "es. esequie di Mario Rossi" : "es. fattura n. 12"}"></div>
-        <div><label class="campo" for="f-importo-${i}">Importo (€)</label><input id="f-importo-${i}" type="text" class="importo" inputmode="decimal" placeholder="0,00" value="${esc(v.importo)}" data-input="importoVoce" data-i="${i}"></div>
+        <div><label class="campo" for="f-importo-${i}">Importo (€)</label><input id="f-importo-${i}" type="text" class="importo${i === 0 ? daControllare("importo") : ""}" inputmode="decimal" placeholder="0,00" value="${esc(v.importo)}" data-input="importoVoce" data-i="${i}"></div>
       </div></div>`).join("")}</div>
     <div class="riga riga-totale"><button class="btn sec piccolo" data-azione="aggiungiVoce">+ Aggiungi riga</button>
       <span class="spazio"></span>${piu ? `<span>Totale <b id="f-totale"></b></span>` : ""}</div>`;
@@ -181,8 +188,10 @@ function vistaSemplice(ctx) {
   ${intestazione(F.id ? "Correggi il movimento" : "Registra un movimento", "Sono pratico: usa la partita doppia", "modoPD")}
   <p class="lead">Compili i campi: Divisio scrive da solo la registrazione in partita doppia.</p>
   ${notaFattura(ctx)}${notaCopia()}
-  <div class="card modulo">
-    <div class="scelta">
+  ${pannelloDettato(ctx)}
+  <div class="card modulo${F.dettato ? " dettato-in-corso" : ""}">
+    ${riepilogoDettato(ctx)}
+    <div class="scelta${daControllare("tipo")}">
       <button class="${F.tipo === "entrata" ? "on entrata" : ""}" data-azione="tipo" data-v="entrata">+ Entrata</button>
       <button class="${F.tipo === "uscita" ? "on uscita" : ""}" data-azione="tipo" data-v="uscita">− Uscita</button>
       <button class="${sp ? "on sposta" : ""}" data-azione="tipo" data-v="spostamento">⇄ Sposta soldi</button>
@@ -193,16 +202,16 @@ function vistaSemplice(ctx) {
     </div>
     ${campoCausale(ctx, "f-causale")}
     <label class="campo" for="f-descr">${sp ? "Descrizione" : "Che cos'è? Lo scriva con parole sue"}</label>
-    <input id="f-descr" type="text" value="${esc(F.descr)}" data-input="descr"
+    <input id="f-descr" type="text" class="${daControllare("descr").trim()}" value="${esc(F.descr)}" data-input="descr"
       placeholder="${F.tipo === "entrata" ? "es. offerte funerali di novembre" : F.tipo === "uscita" ? "es. bolletta luce di marzo" : "es. versamento contanti in banca"}">
     ${sp ? `
       <label class="campo">Da dove escono i soldi</label>${bottoniCasse(ctx, F.da, "da")}
       <label class="campo">Dove arrivano</label>${bottoniCasse(ctx, F.verso, "verso")}` : `
       ${righeVoci(ctx)}
-      <label class="campo">${F.tipo === "entrata" ? "Dove sono entrati i soldi" : "Da dove sono usciti i soldi"}</label>${bottoniCasse(ctx, F.cassa, "cassa")}`}
+      <label class="campo">${F.tipo === "entrata" ? "Dove sono entrati i soldi" : "Da dove sono usciti i soldi"}</label><div class="${daControllare("cassa").trim()}">${bottoniCasse(ctx, F.cassa, "cassa")}</div>`}
     <div id="anteprima"></div>
-    <div class="riga-bottoni"><button class="btn" id="salva" data-azione="salva">${F.id ? "Salva la correzione" : "Registra"}</button>
-      <button class="btn sec" data-azione="${F.id ? "annullaModifica" : "svuota"}">${F.id ? "Annulla" : "Svuota"}</button></div>
+    <div class="riga-bottoni"><button class="btn" id="salva" data-azione="salva">${F.id ? "Salva la correzione" : F.dettato ? "Conferma" : "Registra"}</button>
+      <button class="btn sec" data-azione="${F.id ? "annullaModifica" : "svuota"}">${F.id ? "Annulla" : F.dettato ? "Annulla il dettato" : "Svuota"}</button></div>
   </div>`;
 }
 
@@ -232,6 +241,78 @@ function vistaPD(ctx) {
       ${F.id ? `<button class="btn sec" data-azione="annullaModifica">Annulla</button>` : ""}</div>
   </div>`;
 }
+
+/* ---------- Detta registrazione ---------- */
+const daControllare = (campo) => (F.dettato?.dubbi.some((d) => d.campo === campo) ? " da-controllare" : "");
+/** Il campo è stato corretto a mano: non è più da controllare. */
+function controllato(campo, el) {
+  if (!F.dettato) return;
+  F.dettato.dubbi = F.dettato.dubbi.filter((d) => d.campo !== campo);
+  el?.classList.remove("da-controllare");
+  const r = document.querySelector(`[data-dubbio="${campo}"]`);
+  if (r) r.remove();
+}
+
+function pannelloDettato(ctx) {
+  if (!conDettato(ctx.arch) || F.id) return "";
+  const puo = motoreDettatura().disponibile();
+  if (!P.aperto) {
+    return `<div class="riga riga-dettato"><button class="btn sec" data-azione="dettaInizia">🎤 Detta registrazione</button>
+      <span class="hint">Dica per esempio: «uscita di 150 euro a Rossi per manutenzione tetto, oggi»</span></div>`;
+  }
+  return `<div class="card pannello-dettato">
+    <div class="riga"><h3 class="spazio">🎤 Detta registrazione</h3><button class="btn sec piccolo" data-azione="dettaChiudi">Chiudi</button></div>
+    ${puo ? "" : `<div class="avviso">Questo browser non ha il dettato a voce: scriva la frase qui sotto (il dettato c'è in Chrome e in Edge).</div>`}
+    ${P.ascolto ? `<div class="ascolto" role="status"><span class="pallino" aria-hidden="true"></span> Sto ascoltando… parli pure; quando si ferma, Divisio compila il modulo.</div>` : ""}
+    ${P.errore ? `<div class="errore">${esc(P.errore)}</div>` : ""}
+    <label class="campo" for="dettato-testo">La frase${puo ? " (si può anche correggere o scrivere a mano)" : ""}</label>
+    <textarea id="dettato-testo" rows="2" data-input="dettatoTesto" placeholder="es. uscita di 150 euro a Rossi per manutenzione tetto, oggi">${esc(P.testo)}</textarea>
+    <div class="riga-bottoni">
+      ${puo ? (P.ascolto ? `<button class="btn" data-azione="dettaFerma">■ Ferma</button>` : `<button class="btn sec" data-azione="dettaInizia">🎤 ${P.testo ? "Detta di nuovo" : "Parla"}</button>`) : ""}
+      <button class="btn${P.ascolto ? " sec" : ""}" id="detta-compila" data-azione="dettaCompila" ${P.testo.trim() && !P.ascolto ? "" : "disabled"}>Compila il modulo</button>
+    </div>
+    <p class="hint">Divisio non registra niente da solo: riempie il modulo qui sotto, lei controlla e preme «Conferma».</p>
+  </div>`;
+}
+
+const NOMI_CAMPI = { riconoscimento: "Frase", importo: "Importo", tipo: "Entrata o uscita", voce: "Voce", cassa: "Cassa o banca", descr: "Descrizione" };
+
+function riepilogoDettato(ctx) {
+  const d = F.dettato;
+  if (!d) return "";
+  const p = d.proposta;
+  const riga = (nome, valore) => `<tr><th>${nome}</th><td>${valore}</td></tr>`;
+  const manca = (t) => `<span class="manca">${t}</span>`;
+  return `<div class="riepilogo-dettato">
+    <p><b>Ho capito così</b> <span class="hint">dalla frase «${esc(d.testo)}»</span></p>
+    <table class="capito">
+      ${riga("Tipo", p.tipo === "entrata" ? "Entrata" : p.tipo === "uscita" ? "Uscita" : manca("non capito"))}
+      ${riga("Data", `${dataIt(p.data)}${p.dataDetta ? "" : ` <span class="hint">(non detta: ho messo oggi)</span>`}`)}
+      ${riga("Importo", p.importo ? eur(p.importo) : manca("non chiaro"))}
+      ${riga("Voce", p.voce ? `${esc(ctx.arch.nomeConto(p.voce))} (${p.voce}) <span class="hint">— ${esc(p.motivoVoce)}</span>` : manca("da scegliere"))}
+      ${p.soggetto ? riga("A chi / da chi", esc(p.soggetto)) : ""}
+      ${riga(p.tipo === "entrata" ? "Dove sono entrati" : "Da dove sono usciti", p.cassa ? esc(ctx.arch.nomeConto(p.cassa)) : `<span class="hint">non detto: controlli qui sotto</span>`)}
+    </table>
+    ${p.possibili.length && !F.voci[0].voce ? `<div class="scelta piccola forse-voci"><span class="hint">Forse una di queste voci:</span> ${p.possibili.map((k) =>
+      `<button type="button" data-azione="dettoVoce" data-v="${k}">${esc(ctx.arch.nomeConto(k))}</button>`).join("")}</div>` : ""}
+    ${d.dubbi.map((x) => `<div class="avviso piccola" data-dubbio="${x.campo}">⚠ <b>${NOMI_CAMPI[x.campo] ?? ""}:</b> ${esc(x.testo)}</div>`).join("")}
+    <p class="hint">Controlli i campi qui sotto${d.dubbi.length ? " (quelli in arancione sono da guardare bene)" : ""}: si possono cambiare tutti. Poi prema «Conferma». Prima di «Conferma» non viene registrato niente.</p>
+  </div>`;
+}
+
+/** Interpreta la frase e riempie il modulo (senza salvare). */
+function compilaDaFrase(ctx, fiducia = 0) {
+  const p = interpretaFrase(P.testo, { oggi: oggiISO(), anno: ctx.anno, conti: ctx.arch.conti, movimenti: ctx.arch.movimenti(), fiducia });
+  const tipo = p.tipo ?? (F.tipo === "spostamento" ? "uscita" : F.tipo);
+  F = nuovo(ctx, tipo, { data: p.data, descr: p.descr, ...(p.cassa ? { cassa: p.cassa } : {}) });
+  F.voci = [{ ...vuotaVoce(), voce: p.voce, importo: p.importo ? formatDecimale(p.importo) : "" }];
+  proponiCausale(ctx);
+  F.dettato = { testo: p.testo, proposta: p, dubbi: [...p.dubbi] };
+  P.aperto = false;
+  P.errore = "";
+}
+
+function fermaAscolto() { if (P.ascolto) { try { P.ascolto.ferma(); } catch { /* già fermo */ } } }
 
 /** Aggiorna solo l'anteprima e il pulsante, senza ridisegnare i campi (così non si perde il cursore). */
 function aggiornaAnteprima(ctx) {
@@ -280,10 +361,11 @@ export const dopo = aggiornaAnteprima;
 
 export const input = {
   data(el, ev, ctx) { F.data = el.value; aggiornaAnteprima(ctx); },
+  dettatoTesto(el, ev, ctx) { P.testo = el.value; const b = $("#detta-compila"); if (b) b.disabled = !P.testo.trim() || Boolean(P.ascolto); },
   importo(el, ev, ctx) { F.importo = el.value; aggiornaAnteprima(ctx); },
-  importoVoce(el, ev, ctx) { F.voci[el.dataset.i].importo = el.value; aggiornaAnteprima(ctx); },
+  importoVoce(el, ev, ctx) { F.voci[el.dataset.i].importo = el.value; if (el.dataset.i === "0") controllato("importo", el); aggiornaAnteprima(ctx); },
   nota(el, ev, ctx) { F.voci[el.dataset.i].nota = el.value; aggiornaAnteprima(ctx); },
-  descr(el, ev, ctx) { F.descr = el.value; aggiornaAnteprima(ctx); },
+  descr(el, ev, ctx) { F.descr = el.value; controllato("descr", el); aggiornaAnteprima(ctx); },
   cerca(el, ev, ctx) { const i = Number(el.dataset.i); F.voci[i].cerca = el.value; $(`#f-voce-${i}`).innerHTML = opzioniVoce(ctx, i); },
   pdDare(el, ev, ctx) { F.righe[el.dataset.i].dare = el.value; aggiornaAnteprima(ctx); },
   pdAvere(el, ev, ctx) { F.righe[el.dataset.i].avere = el.value; aggiornaAnteprima(ctx); },
@@ -292,6 +374,7 @@ export const input = {
 export const cambia = {
   voce(el, ev, ctx) {
     F.voci[el.dataset.i].voce = el.value;
+    if (el.dataset.i === "0") controllato("voce", el);
     // causale proposta dalla voce: si ridisegna, così l'elenco delle voci mostra quelle della causale
     if (proponiCausale(ctx)) ctx.aggiorna(); else aggiornaAnteprima(ctx);
   },
@@ -314,6 +397,7 @@ export const cambia = {
 export const azioni = {
   tipo(el, ev, ctx) {
     const t = el.dataset.v;
+    controllato("tipo");
     if (t !== F.tipo) {
       // l'importo già scritto passa da un tipo all'altro; la voce no (le voci di entrata e di uscita sono diverse)
       if (t === "spostamento" && !F.importo) F.importo = F.voci[0].importo;
@@ -335,13 +419,46 @@ export const azioni = {
     document.getElementById(`f-nota-${F.voci.length - 1}`)?.focus();
   },
   togliVoce(el, ev, ctx) { F.voci.splice(Number(el.dataset.i), 1); if (!F.voci.length) F.voci.push(vuotaVoce()); ctx.aggiorna(); },
-  cassa(el, ev, ctx) { F.cassa = el.dataset.v; ctx.aggiorna(); },
+  cassa(el, ev, ctx) { F.cassa = el.dataset.v; controllato("cassa"); ctx.aggiorna(); },
+  dettaInizia(el, ev, ctx) {
+    P.aperto = true;
+    P.errore = "";
+    const m = motoreDettatura();
+    if (!m.disponibile()) { ctx.aggiorna(); $("#dettato-testo")?.focus(); return; }
+    fermaAscolto();
+    P.testo = "";
+    const qui = () => ctx.pagina === "registra";
+    try {
+      P.ascolto = m.ascolta({
+        lingua: "it-IT",
+        parziale: (t) => { P.testo = t; const a = $("#dettato-testo"); if (a) a.value = t; },
+        fine: ({ testo, fiducia }) => {
+          P.ascolto = null;
+          P.testo = testo;
+          if (!qui()) return;
+          if (testo.trim()) compilaDaFrase(ctx, fiducia);
+          else P.errore = "Non ho sentito niente: riprovi parlando vicino al microfono.";
+          ctx.aggiorna();
+        },
+        errore: (msg) => { P.ascolto = null; P.errore = msg; if (qui()) ctx.aggiorna(); },
+      });
+    } catch (e) {
+      P.ascolto = null;
+      P.errore = "Il dettato non è partito: " + e.message;
+    }
+    ctx.aggiorna();
+  },
+  dettaFerma() { fermaAscolto(); },
+  dettaCompila(el, ev, ctx) { if (!P.testo.trim()) return; compilaDaFrase(ctx); ctx.aggiorna(); document.getElementById("salva")?.scrollIntoView({ block: "nearest" }); },
+  dettaChiudi(el, ev, ctx) { fermaAscolto(); P.ascolto = null; P.aperto = false; P.errore = ""; ctx.aggiorna(); },
+  dettoVoce(el, ev, ctx) { F.voci[0].voce = el.dataset.v; controllato("voce"); proponiCausale(ctx); ctx.aggiorna(); },
   da(el, ev, ctx) { F.da = el.dataset.v; if (F.verso === F.da) F.verso = casse(ctx.arch).find((c) => c.codice !== F.da)?.codice ?? ""; proponiCausaleSpostamento(ctx); ctx.aggiorna(); },
   verso(el, ev, ctx) { F.verso = el.dataset.v; if (F.verso === F.da) F.da = casse(ctx.arch).find((c) => c.codice !== F.verso)?.codice ?? ""; proponiCausaleSpostamento(ctx); ctx.aggiorna(); },
   modoPD(el, ev, ctx) {
     // porta nella partita doppia quello che era già stato scritto
     const { mov } = candidato(ctx);
     F.modo = "pd";
+    delete F.dettato;
     if (mov.righe.length) F.righe = mov.righe.map(rigaPD);
     ctx.aggiorna();
   },
@@ -360,13 +477,14 @@ export const azioni = {
   async salva(el, ev, ctx) {
     const { completo, mov } = candidato(ctx);
     if (!completo) return;
-    const errori = verificaMovimento(mov, { conti: ctx.arch.conti, anno: ctx.anno });
-    if (errori.length) { toast(errori[0]); return; }
+    // prima di salvare (anche dopo il dettato, con «Conferma»): Dare = Avere, conti esistenti, data, descrizione
+    const errori = F.dettato ? controllaPrimaDiConfermare(mov, { conti: ctx.arch.conti, anno: ctx.anno }) : verificaMovimento(mov, { conti: ctx.arch.conti, anno: ctx.anno });
+    if (errori.length) { toast("Non registrato: " + errori[0]); aggiornaAnteprima(ctx); return; }
     el.disabled = true;
     try {
       const eraModifica = Boolean(F.id);
       await ctx.arch.salvaMovimento(F.id ? { ...ctx.arch.movimento(F.id), ...mov, id: F.id } : mov);
-      toast(eraModifica ? "Correzione salvata ✓" : "Registrato ✓");
+      toast(eraModifica ? "Correzione salvata ✓" : F.dettato ? "Confermato e registrato ✓" : "Registrato ✓");
       if (eraModifica) { F = nuovo(ctx, "entrata"); ctx.vai("movimenti"); return; }
       // pronto per il prossimo: tiene tipo, data e cassa (e la causale, se è stata scelta a mano)
       const causale = F.causaleToccata ? { causale: F.causale, causaleToccata: true } : {};

@@ -8,6 +8,17 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.18.0 – Detta registrazione (a voce), facoltativa**
+- Registra → «🎤 Detta registrazione»: la frase detta (es. «uscita di 150 euro a Rossi per manutenzione tetto, oggi») riempie il modulo semplice;
+  si salva solo con «Conferma», con gli stessi controlli di sempre (Dare = Avere). Spenta per tutti: Impostazioni → «Detta registrazione (a voce)» (chiave `dettato`).
+- `js/dominio/dettato.js`: solo testo, senza interfaccia. Numeri in lettere («centocinquanta», «duecentotrenta e cinquanta» = 230,50, «mille e duecento»),
+  date («oggi», «ieri», «l'altro ieri», «N giorni fa», «lunedì scorso», «il primo dicembre», «12/10»), entrata/uscita, soggetto («a Rossi», «dalla famiglia Verdi»),
+  cassa o banca, voce (parole tipiche, nome della voce, voce già usata per lo stesso soggetto) solo fra i sottoconti in uso.
+  Se non è sicuro (voce, importo, due importi, riconoscimento sotto il 60%) lascia il campo vuoto o lo segna in arancione, con la spiegazione.
+- `js/dati/dettatura.js`: trascrizione con la Web Speech API del browser (it-IT). In Chrome la voce va ai server di Google: detto nelle Impostazioni e nella Guida.
+  Motore sostituibile (`usaMotore`) per una futura trascrizione sul computer (es. Whisper).
+- Test: `tests/dettato.test.js` (frasi di esempio inventate con il risultato atteso, casi incerti, partita doppia non bilanciata bloccata).
+
 **0.17.1** – Guida: data e versione dell'ultima riga aggiornate (la versione ora si scrive da sola, come in cima).
 
 **0.17.0 – Gestioni a parte: anche la perdita**
@@ -250,7 +261,7 @@ Il sito contiene solo il programma: i dati della parrocchia restano sul computer
 3. `git push`: GitHub Pages pubblica in automatico in circa un minuto; i computer ricevono l'aggiornamento alla riapertura.
 
 ## Principi
-- I dati della parrocchia restano **sul computer** (nel browser) e, se attivata la condivisione, nella cartella del Google Drive della parrocchia. Nessun server, nessun altro invio su internet.
+- I dati della parrocchia restano **sul computer** (nel browser) e, se attivata la condivisione, nella cartella del Google Drive della parrocchia. Nessun server, nessun altro invio su internet (unica eccezione facoltativa: la voce di «Detta registrazione», trascritta dal dettato del browser).
 - Ogni movimento è salvato in **partita doppia**: Dare = Avere sempre.
 - **Nessun dato reale** in questo repository: solo dati inventati per esempi e test.
 - Nessuna installazione: HTML, CSS e JavaScript puri. Unica eccezione, scelta per affidabilità: il lettore PDF di Mozilla (pdf.js), copiato nel progetto e usato senza internet.
@@ -258,8 +269,8 @@ Il sito contiene solo il programma: i dati della parrocchia restano sul computer
 ## Struttura
 | Cartella | Contenuto |
 |---|---|
-| `js/dominio/` | regole contabili, senza interfaccia: importi, piano dei conti, scritture, saldi, Rendiconto, formato UNIO, copia di sicurezza, CSV, unione dei dati tra computer, lettura delle fatture (XML/P7M e testo dei PDF), scadenzario, proposta della voce |
-| `js/dati/` | salvataggio nel browser (IndexedDB), condivisione tramite cartella, lettura dei PDF |
+| `js/dominio/` | regole contabili, senza interfaccia: importi, piano dei conti, scritture, saldi, Rendiconto, formato UNIO, copia di sicurezza, CSV, unione dei dati tra computer, lettura delle fatture (XML/P7M e testo dei PDF), scadenzario, proposta della voce, lettura delle frasi dettate |
+| `js/dati/` | salvataggio nel browser (IndexedDB), condivisione tramite cartella, lettura dei PDF, dettato a voce |
 | `js/ui/` | le pagine: Inizio, Registra, Movimenti, Scadenzario (file `fatture.js`), Rendiconto, Per UNIO, Impostazioni |
 | `js/lib/pdfjs/` | lettore PDF di Mozilla (pdf.js 4.10.38, licenza Apache 2.0) |
 | `tests/` | test automatici; in `tests/esempi/` fatture di prova inventate (XML e PDF) per provare la pagina Scadenzario |

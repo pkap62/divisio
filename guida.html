@@ -95,6 +95,10 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 <div class="box attenzione"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
 
+<div class="box nota novita"><b>Novità della versione 0.18:</b> <b>Detta registrazione</b> (facoltativa, capitolo 9): in Registra si preme
+<span class="bottone">🎤 Detta registrazione</span> e si dice, per esempio, «uscita di 150 euro a Rossi per manutenzione tetto, oggi».
+Divisio riempie il modulo (tipo, data, importo, voce, descrizione) ma <b>non registra niente da solo</b>: si controlla e si preme <span class="bottone">Conferma</span>.
+Si accende in Impostazioni → <b>Detta registrazione (a voce)</b>.</div>
 <div class="box nota novita"><b>Novità della versione 0.17:</b> se una gestione a parte è <b>in perdita</b> (i costi superano i ricavi),
 a fine anno la perdita si registra <b>fra le uscite</b>, nella voce di uscita scelta per quella gestione (indicazione dell'Economato).
 Per ogni gestione ora si scelgono due voci: una di entrata per l'utile e una di uscita per la perdita (capitolo 10, «Gestioni a parte»).<br>
@@ -155,7 +159,8 @@ lo scadenzario mostra cosa pagare e quando, e solo le fatture <b>pagate</b> entr
   <li>Il sito <b>pkap62.github.io/divisio</b> contiene <b>solo il programma</b>, uguale per tutti. I conti della parrocchia non passano mai da lì.</li>
   <li>I dati restano <b>nel computer</b>, dentro il browser (Chrome o Edge) in cui si usa Divisio.</li>
   <li>Se si attiva il lavoro insieme, sono salvati anche nella cartella <b>Divisio</b> del <b>Google Drive della parrocchia</b>: li può vedere chi ha accesso a quell'account.</li>
-  <li>Nessun altro invio su internet.</li>
+  <li>Nessun altro invio su internet. Unica eccezione, solo se la si accende: <b>Detta registrazione</b> (capitolo 9), che manda la voce al dettato del browser
+    (in Chrome a Google) per trascriverla.</li>
 </ul>
 <div class="box attenzione"><b>Importante:</b> i dati stanno nel browser. Se si cancellano "cronologia e dati dei siti" del browser, o si usa una finestra "in incognito",
 i dati di quel computer spariscono. Per questo servono le <a href="#copie">copie di sicurezza</a> (e, se attivata, la cartella di Google Drive, da cui si recupera tutto).</div>
@@ -325,6 +330,23 @@ Se qualcosa non va, <span class="bottone">Togli i movimenti caricati da UNIO</sp
     Se la parrocchia ha creato in UNIO delle causali sue per una gestione a parte (per esempio per il teatro «ETE – Entrate Teatro» e «UTE – Uscite Teatro»),
     le scriva in Impostazioni → <b>Gestioni a parte</b> → <b>Causali in UNIO per questa gestione</b>: compaiono in fondo all'elenco e in Divisio hanno anche la cassa e le banche.
     I tre testi di UNIO in Divisio: causale → <b>Causale</b>; commento («Descrizione») → <b>Che cos'è?</b>; commento di riga («Descrizione dettaglio») → <b>Dettaglio</b> di ogni riga.</td></tr>
+  <tr><td><b>dettare</b> un'entrata o un'uscita a voce (facoltativo)</td><td>Impostazioni → <b>Detta registrazione (a voce)</b> → spunta "Nella pagina Registra mostra «Detta registrazione»".
+    In Registra prema <span class="bottone">🎤 Detta registrazione</span> (la prima volta il browser chiede il permesso di usare il microfono) e dica la registrazione, per esempio:
+    <ul><li>«uscita di 150 euro a Rossi per manutenzione tetto, oggi»</li>
+    <li>«entrata di centocinquanta euro offerta funerale, ieri»</li>
+    <li>«uscita duecentotrenta e cinquanta per la bolletta della luce, il primo dicembre» (= 230,50 €)</li>
+    <li>«entrata 85 euro e 20 colletta domenicale in contanti, lunedì scorso»</li></ul>
+    Divisio capisce gli importi detti a parole o con le cifre, le date («oggi», «ieri», «l'altro ieri», «tre giorni fa», «il 3 novembre», «12/10»),
+    se è un'entrata o un'uscita, a chi o da chi («a Rossi», «dalla famiglia Verdi»), e la <b>voce</b>, solo fra quelle in uso nel piano dei conti.
+    Se si dice «in contanti» usa la cassa; «bonifico» o «banca» la banca (se ce n'è una sola) o quella di cui si dice il nome.
+    Sopra il modulo compare <b>«Ho capito così»</b>; i campi su cui Divisio non è sicuro (voce, importo, due importi diversi, voce sentita male)
+    restano <b>vuoti</b> o sono <b>in arancione</b>, con la spiegazione. Controlli e corregga i campi, poi prema <span class="bottone">Conferma</span>:
+    <b>prima non viene registrato niente</b>, e come sempre si registra solo se Dare = Avere. <span class="bottone">Annulla il dettato</span> svuota il modulo.
+    La frase si può anche correggere o scrivere a mano nel riquadro e poi premere <span class="bottone">Compila il modulo</span>.
+    L'inserimento a mano resta sempre uguale.
+    <div class="box attenzione">Per trasformare la voce in testo Divisio usa il dettato del browser: in <b>Chrome la voce viene inviata ai server di Google</b>
+    (in Edge a quelli di Microsoft) per essere trascritta, e serve internet. I dati della contabilità non vengono inviati.
+    Chi non vuole, scriva la frase a mano nello stesso riquadro.</div></td></tr>
   <tr><td>un'<b>uscita</b> (bollette, acquisti, rimborsi…)</td><td><span class="bottone">− Uscita</span>, come sopra.</td></tr>
   <tr><td>contanti versati in banca</td><td><span class="bottone">⇄ Sposta soldi</span>: da dove escono e dove arrivano.</td></tr>
   <tr><td>trovare la voce giusta</td><td>Nel campo "Cerca la voce" scriva una parola (es. "funer", "luce") e scelga dall'elenco.</td></tr>
@@ -610,7 +632,7 @@ e si può annullare subito con <span class="bottone">↶ Annulla</span>. In UNIO
   <tr><td>Non vedo l'ultima versione</td><td>Chiuda e riapra Divisio (a volte serve aspettare una decina di minuti dalla pubblicazione).</td></tr>
 </table>
 
-<footer>Divisio · guida aggiornata al 5 dicembre 2026 (versione <span class="versione-guida">0.17.1</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
+<footer>Divisio · guida aggiornata al 6 dicembre 2026 (versione <span class="versione-guida">0.17.1</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
 I conti di ogni parrocchia restano sui suoi computer e nel suo Google Drive.</footer>
 </div>
 <script type="module">

@@ -18,4 +18,5 @@ import "./unisciBanche.test.js";
 import "./azzera.test.js";
 import "./movimentiSalvati.test.js";
 import "./gestioni.test.js";
+import "./dettato.test.js";
 export { esegui } from "./mini.js";

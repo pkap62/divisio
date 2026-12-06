@@ -249,3 +249,23 @@ table.banca tr.incompleta td:first-child { box-shadow: inset 4px 0 0 #d08a1a; }
 .funzione span:last-child { display: block; font-size: 15px; color: var(--tenue); margin-top: 2px; }
 .solo-divisio { background: #fdf0d2; color: #7d4b00; }
 .indice-ridotto { margin: -6px 0 14px; }
+
+/* Registra: «Detta registrazione» (facoltativa) */
+.riga-dettato { margin: 0 0 12px; gap: 12px; flex-wrap: wrap; }
+.pannello-dettato textarea { width: 100%; font: inherit; font-size: 18px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 8px; resize: vertical; }
+.pannello-dettato h3 { margin: 0; }
+.ascolto { display: flex; align-items: center; gap: 10px; background: var(--rosso-chiaro); color: var(--rosso); border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-weight: 600; }
+.ascolto .pallino { width: 14px; height: 14px; border-radius: 50%; background: var(--rosso); animation: pulsa 1s ease-in-out infinite; flex: none; }
+@keyframes pulsa { 50% { opacity: .3; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .ascolto .pallino { animation: none; } }
+.riepilogo-dettato { background: var(--blu-chiaro); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+.riepilogo-dettato p { margin: 0 0 6px; }
+.riepilogo-dettato .avviso { margin-top: 6px; }
+table.capito { border-collapse: collapse; font-size: 16px; margin-bottom: 6px; }
+table.capito th { text-align: left; font-weight: 600; padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; }
+table.capito td { padding: 2px 0; }
+table.capito .manca { color: var(--arancio); font-weight: 650; }
+.forse-voci { align-items: center; margin: 6px 0; }
+.forse-voci button { flex: 0 1 auto; min-width: 0; }
+.da-controllare { outline: 3px solid #e0a030; outline-offset: 2px; border-radius: 8px; }
+input.da-controllare, select.da-controllare { background: var(--arancio-chiaro); }

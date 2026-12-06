@@ -11,6 +11,7 @@ import { teatro, gestioni, registraFatture, CHIAVE_REGISTRA } from "./fatture.js
 import { nuovoCodice, nomeGestione, CONTO_TEATRO } from "../dominio/gestioni.js";
 import { apriRiquadro as apriCaricaUNIO } from "./importa.js";
 import { VERSIONE } from "../versione.js";
+import { conDettato, CHIAVE_DETTATO } from "./registra.js";
 import { stessaBanca, unisciBanche } from "../dominio/unisciBanche.js";
 import { ripartiDaZero, GRUPPI_IMPOSTAZIONI } from "../dominio/azzera.js";
 import { tornaDaPagare } from "../dominio/scadenzario.js";
@@ -142,6 +143,21 @@ function cardRiparti(arch) {
     <label class="spunta-riga"><input type="checkbox" class="spunta-grande" data-cambia="ripartiCapito" ${riparti.capito ? "checked" : ""}> Ho capito: questi dati verranno cancellati da Divisio</label>
     <div class="riga-bottoni"><button class="btn pericolo" data-azione="confermaRiparti" ${riparti.capito && !niente ? "" : "disabled"}>Cancella e riparti da zero</button>
       <button class="btn sec" data-azione="chiudiRiparti">Annulla</button></div>
+  </div>`;
+}
+
+/* ---------- detta registrazione (facoltativa, spenta all'inizio) ---------- */
+function cardDettato(arch) {
+  const attivo = conDettato(arch);
+  return `<div class="card"><h3>Detta registrazione (a voce)</h3>
+    <p class="hint">Nella pagina Registra compare il pulsante «🎤 Detta registrazione»: si dice per esempio «uscita di 150 euro a Rossi per manutenzione tetto, oggi»
+      e Divisio riempie il modulo (tipo, data, importo, voce, descrizione). <b>Non registra niente da solo</b>: si controlla e si preme «Conferma».
+      Se non è sicuro della voce o dell'importo, lascia il campo vuoto e lo segnala. L'inserimento a mano resta sempre com'è.</p>
+    <label class="spunta-riga"><input type="checkbox" class="spunta-grande" data-cambia="dettatoAttivo" ${attivo ? "checked" : ""}>
+      Nella pagina Registra mostra «Detta registrazione»</label>
+    <div class="avviso piccola">Per trasformare la voce in testo Divisio usa il dettato del browser: in <b>Chrome la voce viene inviata ai server di Google</b>
+      (in Edge a quelli di Microsoft) per essere trascritta, e serve internet. I dati della contabilità non vengono inviati.
+      Chi preferisce può scrivere la frase a mano nello stesso riquadro: Divisio la legge allo stesso modo.</div>
   </div>`;
 }
 
@@ -375,6 +391,7 @@ export function vista(ctx) {
     <button class="btn sec" data-azione="vaiCaricaUNIO">Vai a Movimenti → Carica da UNIO</button></div>
 
   ${cardCausale(arch)}
+  ${cardDettato(arch)}
   ${cardRegistraFatture(arch)}
   ${cardTeatro(arch)}
 
@@ -413,7 +430,7 @@ export function vista(ctx) {
     <p><a href="guida.html" target="_blank" rel="noopener">Apri la guida di Divisio</a> (si può stampare o salvare in PDF).</p>
     <p class="hint">Divisio versione ${VERSIONE}. Per leggere i PDF usa il lettore di Mozilla (pdf.js), che lavora su questo computer.</p>
     <p class="hint" id="info-memoria">Controllo della memoria…</p>
-    <p class="hint">I dati sono salvati in questo browser, su questo computer, e, se attivata, nella cartella condivisa del Google Drive della parrocchia. Nessun altro invio su internet.</p>
+    <p class="hint">I dati sono salvati in questo browser, su questo computer, e, se attivata, nella cartella condivisa del Google Drive della parrocchia. Nessun altro invio su internet${conDettato(arch) ? ", tranne la voce di «Detta registrazione», trascritta dal dettato del browser" : ""}.</p>
   </div>`;
 }
 
@@ -439,6 +456,11 @@ export const cambia = {
   async causaleAttiva(el, ev, ctx) {
     await ctx.arch.salvaImpostazione("causale-unio", el.checked, { etichetta: el.checked ? "Causale come in UNIO accesa" : "Causale come in UNIO spenta" });
     toast(el.checked ? "Causale come in UNIO: attivata ✓ (la trova nella pagina Registra)" : "Causale come in UNIO: spenta");
+    ctx.aggiorna();
+  },
+  async dettatoAttivo(el, ev, ctx) {
+    await ctx.arch.salvaImpostazione(CHIAVE_DETTATO, el.checked, { etichetta: el.checked ? "Detta registrazione accesa" : "Detta registrazione spenta" });
+    toast(el.checked ? "Detta registrazione: attivata ✓ (la trova nella pagina Registra)" : "Detta registrazione: spenta");
     ctx.aggiorna();
   },
   async registraFatture(el, ev, ctx) {
