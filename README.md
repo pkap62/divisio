@@ -8,6 +8,8 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.18.1** – Detta registrazione: nel riquadro giallo delle Impostazioni (e nella Guida) detto chiaramente di non accenderla a chi non vuole che la voce passi da server su internet.
+
 **0.18.0 – Detta registrazione (a voce), facoltativa**
 - Registra → «🎤 Detta registrazione»: la frase detta (es. «uscita di 150 euro a Rossi per manutenzione tetto, oggi») riempie il modulo semplice;
   si salva solo con «Conferma», con gli stessi controlli di sempre (Dare = Avere). Spenta per tutti: Impostazioni → «Detta registrazione (a voce)» (chiave `dettato`).

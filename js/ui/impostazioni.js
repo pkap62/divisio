@@ -156,8 +156,9 @@ function cardDettato(arch) {
     <label class="spunta-riga"><input type="checkbox" class="spunta-grande" data-cambia="dettatoAttivo" ${attivo ? "checked" : ""}>
       Nella pagina Registra mostra «Detta registrazione»</label>
     <div class="avviso piccola">Per trasformare la voce in testo Divisio usa il dettato del browser: in <b>Chrome la voce viene inviata ai server di Google</b>
-      (in Edge a quelli di Microsoft) per essere trascritta, e serve internet. I dati della contabilità non vengono inviati.
-      Chi preferisce può scrivere la frase a mano nello stesso riquadro: Divisio la legge allo stesso modo.</div>
+      (in Edge a quelli di Microsoft) per essere trascritta, e serve internet. I dati della contabilità non vengono inviati.<br>
+      <b>Se non vuole che quello che dice passi da server su internet, non accenda questa funzione.</b>
+      L'inserimento a mano in Registra funziona come sempre, senza nessun invio.</div>
   </div>`;
 }
 
