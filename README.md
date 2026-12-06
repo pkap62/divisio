@@ -8,6 +8,8 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.18.2** – Inizio → «Che cosa fa Divisio»: riquadro «Detta registrazione (a voce)» con il bollino «non c'è in UNIO» (porta a Registra se accesa, altrimenti alle Impostazioni).
+
 **0.18.1** – Detta registrazione: nel riquadro giallo delle Impostazioni (e nella Guida) detto chiaramente di non accenderla a chi non vuole che la voce passi da server su internet.
 
 **0.18.0 – Detta registrazione (a voce), facoltativa**

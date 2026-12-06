@@ -13,10 +13,12 @@ import { problemi as problemiFatture, elencoScadenze } from "./fatture.js";
 import { riepilogo as riepilogoFatture } from "../dominio/scadenzario.js";
 import { gestioni } from "./fatture.js";
 import { situazioneGestione } from "../dominio/gestioni.js";
+import { conDettato } from "./registra.js";
 
 // Indice delle funzioni principali. solo: true = cosa che UNIO non fa.
 const FUNZIONI = [
   { pagina: "registra", titolo: "Registrare entrate e uscite", testo: "Si scrive con parole proprie e si sceglie la voce: la partita doppia la fa Divisio. Per chi è pratico, anche la partita doppia a mano." },
+  { pagina: "registra", dettato: true, titolo: "Detta registrazione (a voce)", testo: "Si dice, per esempio, «uscita di 150 euro a Rossi per manutenzione tetto, oggi» e Divisio compila il modulo; si registra solo dopo aver controllato e premuto «Conferma». Facoltativa, da accendere in Impostazioni: la voce passa dal dettato del browser (in Chrome, dai server di Google).", solo: true },
   { pagina: "movimenti", titolo: "Movimenti", testo: "Cercare, correggere ed eliminare i movimenti; scaricarli in Excel." },
   { pagina: "fatture", titolo: "Scadenzario", testo: "Legge da sola le fatture elettroniche (XML di Aruba, anche firmate) e i PDF e avvisa quando scadono: pulsante blu, arancione o rosso «Da saldare», che con un clic diventa verde «Saldata». Se si vuole (Impostazioni), le fatture saldate si registrano anche in contabilità.", solo: true },
   { pagina: "banca", titolo: "Estratti conto della banca", testo: "Carica i movimenti scaricati dalla banca online (CSV o Excel, di ogni banca), propone come registrarli, riconosce le fatture pagate e i doppioni, e impara dalle scelte fatte.", solo: true },
@@ -25,13 +27,13 @@ const FUNZIONI = [
   { pagina: "impostazioni", titolo: "Lavorare insieme e copie", testo: "Parroco e collaboratori lavorano insieme tramite il Google Drive della parrocchia; copie di sicurezza; Divisio funziona anche senza internet." },
 ];
 
-function indice() {
+function indice(arch) {
   if (locale.leggi("indice-ridotto", false)) {
     return `<p class="hint indice-ridotto"><a href="#" data-azione="indice" data-v="apri">Che cosa fa Divisio: mostra l'indice delle funzioni</a></p>`;
   }
   return `<div class="card indice-funzioni"><div class="riga"><h3 class="spazio">Che cosa fa Divisio</h3>
       <button class="btn sec piccolo" data-azione="indice" data-v="riduci">Nascondi</button></div>
-    <div class="griglia g2">${FUNZIONI.map((f) => `<a href="#" class="funzione" data-azione="vai" data-pagina="${f.pagina}">
+    <div class="griglia g2">${FUNZIONI.map((f) => `<a href="#" class="funzione" data-azione="vai" data-pagina="${f.dettato && !conDettato(arch) ? "impostazioni" : f.pagina}">
       <b>${f.titolo}</b>${f.solo ? ` <span class="pill solo-divisio">non c'è in UNIO</span>` : ""}<span>${f.testo}</span></a>`).join("")}
       <a href="guida.html" target="_blank" rel="noopener" class="funzione"><b>Guida</b><span>Tutte le istruzioni passo per passo, anche da stampare.</span></a></div>
   </div>`;
@@ -58,7 +60,7 @@ export function vista({ arch, anno }) {
   return `
   <div class="avviso sperimentale"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
     (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
-  ${indice()}
+  ${indice(arch)}
   ${novita && locale.leggi("autore", "") ? `<div class="card evidenza"><div class="riga"><h3 class="spazio">Novità di Divisio 0.7: estratti conto della banca</h3>
     <button class="btn sec piccolo" data-azione="novitaViste">Ho capito</button></div>
     <p>Nella nuova pagina <a href="#" data-azione="vai" data-pagina="banca">Banca</a> si carica l'elenco dei movimenti scaricato dalla banca online (CSV o Excel).
