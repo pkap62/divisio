@@ -8,6 +8,12 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.0 – PayPal nella pagina Banca**
+- Quando PayPal non ha credito prende i soldi dalla banca o dalla carta: ogni spesa ora si conta una volta sola, con la sua voce.
+- Estratto conto della banca: le righe «PayPal» diventano passaggi di soldi verso PayPal (se PayPal è tra le casse); altrimenti sono spese della banca con la voce da scegliere ogni volta (non ricordata per nome).
+- Si carica anche il file «Scarica attività» di PayPal (CSV): lordo, commissione a parte, saldo; restano fuori blocchi temporanei e righe in altre valute. Le righe con soldi presi dalla banca o dalla carta sono passaggi di soldi.
+- Lo stesso passaggio di soldi nei due file non si registra due volte. Avviso se PayPal in Divisio andrebbe sotto zero.
+
 **0.18.2** – Inizio → «Che cosa fa Divisio»: riquadro «Detta registrazione (a voce)» con il bollino «non c'è in UNIO» (porta a Registra se accesa, altrimenti alle Impostazioni).
 
 **0.18.1** – Detta registrazione: nel riquadro giallo delle Impostazioni (e nella Guida) detto chiaramente di non accenderla a chi non vuole che la voce passi da server su internet.

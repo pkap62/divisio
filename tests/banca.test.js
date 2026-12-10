@@ -4,7 +4,7 @@ import { controparte, maiuscole, firma, preparaRighe, completa, movimentoPropost
 import { righeDaFoglio, testiCondivisi, stiliData } from "../js/dati/xlsx.js";
 import { verificaMovimento, quadra } from "../js/dominio/scritture.js";
 import { sottocontiIniziali } from "../js/dominio/piano.js";
-import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO } from "./esempi/estratti.js";
+import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO, PAYPAL, BANCA_PAYPAL } from "./esempi/estratti.js";
 
 const BANCA = "A02-01-02";
 const conti = new Map([...sottocontiIniziali(), { codice: BANCA, nome: "Banca Esempio" }, { codice: "P02-05-04", nome: "Gestione teatro" }].map((c) => [c.codice, c]));
@@ -209,4 +209,70 @@ test("banca: altri formati (ordinante, prelievo, commissioni)", () => {
   uguale(p.map((x) => [x.tipo, x.voce || x.altra]), [["entrata", "E01-03-01"], ["uscita", ""], ["spostamento", "A02-01-01"], ["uscita", "U08-02-07"]]);
   uguale(p[0].descr, "Gialli Maria – offerta per battesimo");
   uguale(movimentoProposta(p[2], BANCA, { id: "x" }).righe, [{ conto: "A02-01-01", dare: 20000, avere: 0 }, { conto: BANCA, dare: 0, avere: 20000 }]);
+});
+
+/* ---------- PayPal ---------- */
+
+const PP = "A02-01-03";
+const contiPP = new Map([...conti, [PP, { codice: PP, nome: "PayPal" }]]);
+const basePP = { contiAttivi: new Set(contiPP.keys()), casse: ["A02-01-01", BANCA, PP], paypal: PP };
+const impPP = { id: "imp-pp", file: "paypal.csv", il: "2026-04-01T10:00:00.000Z" };
+
+test("PayPal: il file delle attività si legge (lordo, commissione, saldo); blocchi e dollari restano fuori", () => {
+  const l = leggi(PAYPAL);
+  vero(l.ok, l.errore);
+  vero(l.paypal, "riconosciuto come file di PayPal");
+  uguale(l.righe.map((r) => [r.data, r.importo]), [["2026-03-02", 3000], ["2026-03-02", -3000], ["2026-03-05", 2000], ["2026-03-05", -85], ["2026-03-07", -1200], ["2026-03-08", -500]]);
+  uguale(l.righe[1].nome, "Libreria Esempio Srl");
+  vero(l.righe[3].commissione, "la commissione è una riga a parte");
+  uguale(l.scartate.map((s) => s.n), [5, 7, 9]);
+  vero(l.scartate[0].motivo.includes("blocco"), l.scartate[0].motivo);
+  uguale(saldoFinale(l.righe), { data: "2026-03-08", saldo: 215 });
+  // la seconda volta il formato è già noto: si rilegge con le colonne ricordate
+  const t = tabellaDaTesto(PAYPAL);
+  uguale(leggiEstratto(t, { colonne: JSON.parse(JSON.stringify(l.colonne)), riga: l.rigaTitoli }).righe.length, 6);
+});
+
+test("PayPal: proposte per il file di PayPal (soldi presi dalla banca, donazione, commissione)", () => {
+  const p = preparaRighe(leggi(PAYPAL).righe, { ...basePP, cassa: PP });
+  const per = (i) => [p[i].stato, p[i].tipo, p[i].voce || p[i].altra];
+  uguale(per(0), ["pronto", "spostamento", BANCA], "soldi presi dalla banca: passaggio, non entrata");
+  uguale(per(1), ["da-completare", "uscita", ""]);
+  uguale(p[1].descr, "Libreria Esempio srl – Pagamento Express Checkout");
+  uguale(per(2), ["pronto", "entrata", "E01-04-05"]);
+  uguale(per(3), ["pronto", "uscita", "U08-02-07"]);
+  uguale(movimentoProposta(p[0], PP, impPP).righe, [{ conto: PP, dare: 3000, avere: 0 }, { conto: BANCA, dare: 0, avere: 3000 }]);
+  // con più banche Divisio chiede da quale sono arrivati
+  const due = preparaRighe(leggi(PAYPAL).righe, { ...basePP, cassa: PP, casse: [...basePP.casse, "A02-01-04"] });
+  uguale([due[0].tipo, due[0].altra, due[0].stato], ["spostamento", "", "da-completare"]);
+});
+
+test("PayPal: nell'estratto conto della banca il pagamento PayPal è un passaggio di soldi verso PayPal", () => {
+  const p = preparaRighe(leggi(BANCA_PAYPAL).righe, { ...basePP, cassa: BANCA });
+  uguale(p.map((x) => [x.stato, x.tipo, x.altra, x.viaPayPal]), [["pronto", "spostamento", PP, true], ["pronto", "spostamento", PP, true]]);
+  uguale(movimentoProposta(p[1], BANCA, impPP).righe, [{ conto: PP, dare: 4550, avere: 0 }, { conto: BANCA, dare: 0, avere: 4550 }]);
+});
+
+test("PayPal: senza il conto PayPal la riga della banca è una spesa, con la voce da scegliere (mai quella ricordata)", () => {
+  const senza = { ...base, cassa: BANCA };
+  const p0 = preparaRighe(leggi(BANCA_PAYPAL).righe, senza);
+  const memorie = new Map([[p0[1].chiave, ricorda(undefined, { ...p0[1], voce: "U08-01-04" }, "2026-03-01")]]);
+  const p = preparaRighe(leggi(BANCA_PAYPAL).righe, { ...senza, memorie });
+  uguale(p.map((x) => [x.stato, x.tipo, x.voce]), [["da-completare", "uscita", ""], ["da-completare", "uscita", ""]]);
+  vero(p[0].motivo.includes("PayPal"), p[0].motivo);
+});
+
+test("PayPal: lo stesso passaggio di soldi non si registra due volte (prima la banca o prima PayPal)", () => {
+  const banca = preparaRighe(leggi(BANCA_PAYPAL).righe, { ...basePP, cassa: BANCA });
+  const daBanca = movimentoProposta(banca[0], BANCA, impPP);
+  const pp = preparaRighe(leggi(PAYPAL).righe, { ...basePP, cassa: PP, movimenti: [daBanca] });
+  uguale([pp[0].stato, pp[0].includi], ["gia-registrato", false]);
+  vero(pp[0].motivo.includes("passaggio di soldi"), pp[0].motivo);
+  uguale(pp[1].stato, "da-completare", "la spesa vera della libreria resta da registrare (non è un doppione)");
+  // al contrario: prima il file di PayPal, poi la banca
+  const prima = preparaRighe(leggi(PAYPAL).righe, { ...basePP, cassa: PP });
+  const registrati = [movimentoProposta(prima[0], PP, impPP), movimentoProposta({ ...prima[1], voce: "U08-02-01" }, PP, impPP)];
+  const poi = preparaRighe(leggi(BANCA_PAYPAL).righe, { ...basePP, cassa: BANCA, movimenti: registrati });
+  uguale([poi[0].stato, poi[1].stato], ["gia-registrato", "pronto"]);
+  registrati.forEach((m) => uguale(verificaMovimento(m, { conti: contiPP }), []));
 });

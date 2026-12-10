@@ -53,3 +53,22 @@ export const XLSX_FOGLIO = `<worksheet><sheetData>
 <row r="3"><c r="A3" s="1"><v>46037</v></c><c r="B3" t="s"><v>3</v></c><c r="C3" s="2"><v>75.5</v></c></row>
 <row r="4"><c r="A4" s="1"><v>46038</v></c><c r="B4" t="inlineStr"><is><t>Spese &amp; commissioni</t></is></c><c r="C4"><v>-1.2</v></c></row>
 </sheetData></worksheet>`;
+
+// Come il file «Scarica attività» di PayPal (CSV con virgole): Lordo, Tariffa, Netto, Saldo; «Descrizione» = tipo di operazione.
+// Il 2 marzo PayPal non ha credito: prende 30 euro dalla banca e paga la libreria. Righe in dollari e un blocco da non contare.
+export const PAYPAL = `"Data","Orario","Fuso orario","Descrizione","Valuta","Lordo","Tariffa","Netto","Saldo","Codice transazione","Indirizzo email mittente","Nome","Nome banca","Conto bancario","Codice transazione di riferimento"
+"02/03/2026","10:15:00","CET","Trasferimento bancario sul conto PayPal","EUR","30,00","0,00","30,00","30,00","0AA00000000000001","","","Banca Esempio","XXXX1234","0AA00000000000002"
+"02/03/2026","10:15:01","CET","Pagamento Express Checkout","EUR","-30,00","0,00","-30,00","0,00","0AA00000000000002","libreria@esempio.it","Libreria Esempio Srl","","",""
+"05/03/2026","18:00:00","CET","Donazione ricevuta","EUR","20,00","-0,85","19,15","19,15","0AA00000000000003","anna@esempio.it","Anna Rossi","","",""
+"06/03/2026","09:00:00","CET","Autorizzazione generica","EUR","-12,00","0,00","-12,00","19,15","0AA00000000000004","","Servizio Esempio","","",""
+"07/03/2026","09:00:00","CET","Pagamento preautorizzato utenza","EUR","-12,00","0,00","-12,00","7,15","0AA00000000000005","","Servizio Esempio","","",""
+"08/03/2026","11:00:00","CET","Pagamento Express Checkout","USD","-5,40","0,00","-5,40","0,00","0AA00000000000006","","Shop Example Inc","","",""
+"08/03/2026","11:00:00","CET","Conversione di valuta generica","EUR","-5,00","0,00","-5,00","2,15","0AA00000000000007","","","","","0AA00000000000006"
+"08/03/2026","11:00:00","CET","Conversione di valuta generica","USD","5,40","0,00","5,40","5,40","0AA00000000000008","","","","","0AA00000000000006"
+`;
+
+// Estratto conto della banca (come Banco BPM) con due pagamenti fatti con PayPal.
+export const BANCA_PAYPAL = `"Data contabile";"Data valuta";"Importo";"Divisa";"Causale";"Descrizione";"Canale";"Categoria";"Sotto Categoria"
+"03/03/2026";"02/03/2026";"-30";"EUR";"43";"pagamento pos - PAYPAL *LIBRERIAES 4000000000 IT";"";"Shopping";"Generico"
+"10/03/2026";"10/03/2026";"-45,5";"EUR";"50C";"addebito diretto sdd - sdd core: 5AAAAAAA0000000000000 paypal europe s.a.r.l. et cie s.c.a";"";"Shopping";"Generico"
+`;

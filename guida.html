@@ -54,7 +54,7 @@
     <line x1="23" y1="57" x2="43" y2="25" stroke="#e0b252" stroke-width="8" stroke-linecap="round"/></svg></div>
   <p>Contabilità parrocchiale semplice adatta alle parrocchie della Diocesi di Firenze</p>
   <p class="autore">Software ideato da Don Paolo Capecchi e realizzato con Intelligenza artificiale</p>
-  <p class="versione">Versione <span id="versione">0.17.1</span></p>
+  <p class="versione">Versione <span id="versione">0.19.0</span></p>
 </header>
 
 <h1>Guida per iniziare e per l'uso di ogni giorno</h1>
@@ -94,6 +94,9 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 
 <div class="box attenzione"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
+
+<div class="box nota novita"><b>Novità della versione 0.19:</b> <b>PayPal</b> nella pagina Banca (capitolo 11). Quando PayPal non ha credito prende i soldi
+dalla banca o dalla carta: Divisio ora lo riconosce, così ogni spesa è contata una volta sola e con la sua voce. Si può caricare anche il file dei movimenti di PayPal.</div>
 
 <div class="box nota novita"><b>Novità della versione 0.18:</b> <b>Detta registrazione</b> (facoltativa, capitolo 9): in Registra si preme
 <span class="bottone">🎤 Detta registrazione</span> e si dice, per esempio, «uscita di 150 euro a Rossi per manutenzione tetto, oggi».
@@ -525,6 +528,32 @@ La scelta viene ricordata per i file successivi della stessa banca.</p>
   <li>Il file viene letto solo su questo computer e non viene conservato.</li>
 </ul>
 
+<h3 id="paypal">Pagamenti con PayPal</h3>
+<p>Quando PayPal <b>non ha credito</b>, per pagare prende i soldi dalla banca (o dalla carta). Sono due fatti diversi:</p>
+<ol>
+  <li>i soldi <b>passano dalla banca a PayPal</b>: non è una spesa, è come un versamento da una cassa all'altra;</li>
+  <li>PayPal <b>paga il negozio</b>: questa è la spesa vera, con la sua voce (per esempio «spese per il culto»).</li>
+</ol>
+<p><b>La regola:</b> ogni spesa si conta una volta sola, sulla cassa da cui i soldi della parrocchia sono usciti davvero. Ci sono due modi.</p>
+<table>
+  <tr><th>Come usa PayPal la parrocchia</th><th>Che cosa fare in Divisio</th></tr>
+  <tr><td>Poche volte, e PayPal non ha mai credito</td><td>Non serve aggiungere PayPal. Nell'estratto conto della banca la riga «PayPal» è una <b>spesa della banca</b>:
+    Divisio chiede ogni volta la voce di quello che si è pagato (non la ricorda, perché ogni pagamento PayPal è diverso).</td></tr>
+  <tr><td>Spesso, oppure PayPal riceve offerte o ha un suo credito</td><td>Aggiunga <b>PayPal</b> in Impostazioni → Cassa e banche. Poi in <b>Banca</b> carichi tutti e due i file:
+    <ul>
+      <li>l'<b>estratto conto della banca</b>: le righe «PayPal» diventano da sole <b>passaggi di soldi verso PayPal</b>;</li>
+      <li>il <b>file dei movimenti di PayPal</b> (sul sito di PayPal: «Attività» → «Report» → «Scarica attività», formato CSV): qui ci sono le spese vere,
+        con il nome del negozio, le offerte ricevute e le commissioni di PayPal. Le righe in cui PayPal ha preso i soldi dalla banca o dalla carta sono passaggi di soldi, non entrate.</li>
+    </ul></td></tr>
+</table>
+<ul>
+  <li>Lo stesso passaggio di soldi compare in tutti e due i file: <b>quello caricato per secondo lo trova già registrato</b> e non lo conta di nuovo. L'ordine non importa.</li>
+  <li>Nel file di PayPal non entrano i <b>blocchi temporanei</b> («Autorizzazione generica») e le righe in altre valute: per un pagamento in dollari conta la riga in euro «Conversione di valuta».</li>
+  <li>Se nel Riepilogo Divisio avvisa che PayPal andrebbe <b>sotto zero</b>, mancano i soldi presi dalla banca: carichi anche l'estratto conto della banca, oppure li registri con <span class="bottone">⇄ Sposta soldi</span>.</li>
+  <li><b>Controllo:</b> una volta al mese confronti il saldo di PayPal in Divisio (pagina Inizio) con quello del sito di PayPal.</li>
+  <li><b>Carta di credito della parrocchia:</b> la si può aggiungere come una banca in Cassa e banche. Ogni spesa è un'uscita dalla carta; l'addebito mensile in banca è un passaggio di soldi dalla banca alla carta.</li>
+</ul>
+
 <h2 id="trimestre">12. I dati in UNIO: due modi <span class="chi">parroco</span></h2>
 <p>Il Rendiconto si invia sempre da UNIO. Per portare in UNIO le cifre di Divisio ci sono <b>due modi</b>: ne scelga uno e lo tenga per tutto l'anno.</p>
 <table>
@@ -632,7 +661,7 @@ e si può annullare subito con <span class="bottone">↶ Annulla</span>. In UNIO
   <tr><td>Non vedo l'ultima versione</td><td>Chiuda e riapra Divisio (a volte serve aspettare una decina di minuti dalla pubblicazione).</td></tr>
 </table>
 
-<footer>Divisio · guida aggiornata al 6 dicembre 2026 (versione <span class="versione-guida">0.17.1</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
+<footer>Divisio · guida aggiornata al 10 dicembre 2026 (versione <span class="versione-guida">0.19.0</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
 I conti di ogni parrocchia restano sui suoi computer e nel suo Google Drive.</footer>
 </div>
 <script type="module">

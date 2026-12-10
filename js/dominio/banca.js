@@ -233,6 +233,25 @@ export function trovaGiaRegistrato(riga, cassa, movimenti, giaUsati = new Set())
   return migliore?.movimento ?? null;
 }
 
+/* ---------- PayPal ---------- */
+
+const norm2 = (s) => norm(s).replace(/\s+/g, " ");
+/** Il conto di Divisio è PayPal? (lo si riconosce dal nome dato in Impostazioni → Cassa e banche) */
+export const eConPayPal = (testo) => /pay\s?pal/.test(norm(testo));
+
+// Nel file di PayPal: soldi presi dalla banca o dalla carta quando PayPal non ha credito, e soldi mandati da PayPal alla banca.
+const DA_BANCA = /(trasferiment|accredit|deposit|ricaric|finanziament).*(banc|carta|card|conto)|bank deposit|card deposit|general card|deposito generico|transfer from/;
+const VERSO_BANCA = /(trasferiment|preliev|withdraw).*(banc|bank)|avviato dall.?utente|user initiated|general withdrawal|transfer to/;
+
+/** Riga del file di PayPal che è un passaggio di soldi con la banca (o la carta): "da" (entrano in PayPal) o "verso" (escono), altrimenti "". */
+export function passaggioPayPal(riga) {
+  if (!riga.paypal || riga.commissione) return "";
+  const t = norm2(riga.causale || riga.descrizione);
+  if (riga.importo > 0 && DA_BANCA.test(t)) return "da";
+  if (riga.importo < 0 && VERSO_BANCA.test(t)) return "verso";
+  return "";
+}
+
 /* ---------- identificativo stabile di ogni riga ---------- */
 
 /** Numero di 53 bit da un testo (cyrb53): sempre uguale per lo stesso testo. */
@@ -260,27 +279,38 @@ export function impronteRighe(righe) {
 /**
  * Prepara le righe lette dall'estratto conto per la revisione.
  * dati = { cassa (sottoconto della banca), movimenti (tutti quelli di Divisio), fatture, memorie: Map chiave→valore,
- *          fornitori: [{chiave, nome, voce, quotaTeatro}] (ricordati dalla pagina Fatture), contiAttivi: Set di codici, casse: [codici delle casse e banche] }
+ *          fornitori: [{chiave, nome, voce, quotaTeatro}] (ricordati dalla pagina Fatture), contiAttivi: Set di codici, casse: [codici delle casse e banche],
+ *          paypal: codice del conto PayPal in Divisio ("" se la parrocchia non l'ha aggiunto) }
+ *
+ * PayPal: quando PayPal non ha credito prende i soldi dalla banca (o dalla carta). Sono due fatti diversi:
+ *  - i soldi passano dalla banca a PayPal (spostamento: non è una spesa);
+ *  - PayPal paga il negozio (uscita da PayPal, con la voce vera).
+ * Nell'estratto conto della banca la riga «PayPal» è quindi uno spostamento verso PayPal (se PayPal è tra le casse),
+ * altrimenti un'uscita della banca di cui va scelta la voce vera (mai ricordata per nome: ogni pagamento PayPal è diverso).
+ * Lo stesso spostamento compare in tutti e due i file (banca e PayPal): il secondo che si carica lo trova già registrato.
  * Ogni proposta: { ...riga, id, impronta, controparte, chiave, firma, descr, tipo, voce, altra, stato, livello, motivo, includi,
  *                  fattura?:{id, n, motivo}, giaRegistrato?:{id, descr, data}, quotaTeatro }
  * stato: "gia-importato" | "gia-registrato" | "forse-doppione" | "fattura" | "pronto" | "da-completare"
  */
 export function preparaRighe(righe, dati) {
-  const { cassa, movimenti = [], fatture = [], memorie = new Map(), fornitori = [], contiAttivi, casse = [] } = dati;
+  const { cassa, movimenti = [], fatture = [], memorie = new Map(), fornitori = [], contiAttivi, casse = [], paypal = "" } = dati;
   const usabile = (c) => Boolean(c) && (!contiAttivi || contiAttivi.has(c));
   const impronte = impronteRighe(righe);
   const importati = new Map(movimenti.filter((m) => !m.eliminato && m.banca?.riga).map((m) => [`${m.banca.cassa}|${m.banca.riga}`, m]));
   const usatiMov = new Set(), usateRate = new Set();
   const altre = casse.filter((c) => c !== cassa);
+  // banche da cui PayPal può prendere i soldi: tutte tranne i contanti e PayPal stesso
+  const bancheFonte = altre.filter((c) => c !== CASSA_CONTANTI && c !== paypal);
 
   return righe.map((r, i) => {
-    const cp = controparte(r.descrizione);
+    const cp = r.paypal ? { nome: r.nome || "", causale: r.causale || "", mandato: "" } : controparte(r.descrizione);
     const base = { ...r, impronta: impronte[i], id: `banca-${cassa}-${impronte[i]}`, controparte: cp };
     const chiave = chiaveMemoria(base);
     // la firma distingue scelte diverse per lo stesso nome (es. "rimborso colf" e lo stipendio; i contratti luce e gas dello stesso fornitore)
     const fir = cp.mandato ? "sdd " + compatto(cp.mandato).slice(-12) : cp.nome ? firma(cp.causale) : firma(r.descrizione);
+    const viaPayPal = !r.paypal && cassa !== paypal && eConPayPal(r.descrizione);
     const p = { ...base, chiave, firma: fir, descr: descrizioneProposta(base), tipo: r.importo > 0 ? "entrata" : "uscita", voce: "", altra: "",
-      quotaTeatro: 0, stato: "da-completare", livello: "nessuno", motivo: "", includi: true, fattura: null, giaRegistrato: null };
+      quotaTeatro: 0, stato: "da-completare", livello: "nessuno", motivo: "", includi: true, fattura: null, giaRegistrato: null, viaPayPal };
 
     // 1. già importato da un estratto conto precedente
     const imp = importati.get(`${cassa}|${p.impronta}`);
@@ -291,19 +321,34 @@ export function preparaRighe(righe, dati) {
     const segno = Math.sign(p.importo);
     // 1b. già registrato a mano (o da una fattura pagata) in Divisio
     const gia = trovaGiaRegistrato(p, cassa, movimenti, usatiMov);
-    if (gia) { usatiMov.add(gia.id); return { ...p, stato: "gia-registrato", includi: false, giaRegistrato: { id: gia.id, descr: gia.descr, data: gia.data }, motivo: `In Divisio c'è già «${gia.descr}» del ${gia.data.split("-").reverse().join("/")} con lo stesso importo.` }; }
+    if (gia) {
+      usatiMov.add(gia.id);
+      const quando = `«${gia.descr}» del ${gia.data.split("-").reverse().join("/")}`;
+      return { ...p, stato: "gia-registrato", includi: false, giaRegistrato: { id: gia.id, descr: gia.descr, data: gia.data },
+        motivo: gia.tipo === "spostamento" ? `Il passaggio di soldi è già in Divisio: ${quando} (caricato dall'altro file o scritto a mano).` : `In Divisio c'è già ${quando} con lo stesso importo.` };
+    }
 
     // 1c. forse già registrato in un'altra cassa o banca: stesso importo e stessa data, o stessa descrizione a pochi giorni
-    const simile = trovaMovimentoSimile({ data: p.data, importo: p.importo, descrizioni: [p.descrizione, p.descr] }, movimenti, { esclusi: usatiMov });
+    //     (non per i passaggi di soldi con PayPal: la spesa vera con lo stesso importo è nell'altra cassa, ed è giusto così)
+    const passaggioConPayPal = (p.viaPayPal && paypal) || passaggioPayPal(p);
+    const simile = passaggioConPayPal ? null : trovaMovimentoSimile({ data: p.data, importo: p.importo, descrizioni: [p.descrizione, p.descr] }, movimenti, { esclusi: usatiMov });
     if (simile) {
       usatiMov.add(simile.movimento.id);
       const m = simile.movimento;
       return { ...p, stato: "forse-doppione", includi: false, giaRegistrato: { id: m.id, descr: m.descr, data: m.data }, motivo: simile.testo };
     }
 
+    // 1d. pagamento fatto con PayPal, visto dalla banca: se PayPal è tra le casse, i soldi passano a PayPal
+    if (p.viaPayPal && paypal) {
+      return pronto({ ...p, tipo: "spostamento", altra: paypal, livello: "parole",
+        motivo: p.importo < 0 ? "Pagamento fatto con PayPal: i soldi passano dalla banca a PayPal (non è una spesa). La spesa vera, con la sua voce, si registra caricando il file dei movimenti di PayPal."
+          : "Soldi arrivati da PayPal: passano da PayPal alla banca (non è un'entrata)." });
+    }
+
     // 2. paga una fattura dello scadenzario
     const fa = trovaFattura(p, fatture, usateRate);
-    const mem = p.chiave ? memorie.get(p.chiave) : null;
+    // per i pagamenti PayPal visti dalla banca non si usa la scelta ricordata: ogni pagamento è una spesa diversa
+    const mem = p.chiave && !p.viaPayPal ? memorie.get(p.chiave) : null;
     const forn = p.controparte.nome ? trovaFornitore(p.controparte.nome, fornitori) : fa ? trovaFornitore(fa.fattura.fornitore, fornitori) : null;
     if (fa) {
       usateRate.add(`${fa.fattura.id}-${fa.rata.n}`);
@@ -326,6 +371,15 @@ export function preparaRighe(righe, dati) {
         livello: "ricordato", motivo: stessa && p.firma ? `Scelta dell'ultima volta per ${chi} («${p.firma}»).` : `Scelta dell'ultima volta per ${chi}.` });
     }
 
+    // 3b. nel file di PayPal: soldi presi dalla banca o dalla carta, o mandati alla banca
+    const passaggio = passaggioPayPal(p);
+    if (passaggio) {
+      const altra = bancheFonte.length === 1 ? bancheFonte[0] : "";
+      return pronto({ ...p, tipo: "spostamento", altra, livello: "parole",
+        motivo: passaggio === "da" ? `PayPal ha preso questi soldi dalla banca o dalla carta per pagare: è un passaggio di soldi, non un'entrata.${altra ? "" : " Scelga da quale conto sono arrivati."}`
+          : `PayPal ha mandato questi soldi alla banca: è un passaggio di soldi, non una spesa.${altra ? "" : " Scelga su quale conto sono andati."}` });
+    }
+
     // 4. fornitore conosciuto dalle fatture
     if (forn && segno < 0 && usabile(forn.voce)) return pronto({ ...p, voce: forn.voce, quotaTeatro: Number(forn.quotaTeatro) || 0, gestione: forn.gestione || "", livello: "fornitore", motivo: `È la voce usata per le fatture di ${forn.nome}.` });
 
@@ -345,6 +399,8 @@ export function preparaRighe(righe, dati) {
       }
       return pronto({ ...p, voce: x.voce, livello: "parole", motivo: `La descrizione contiene «${parola}» (${x.nome}).` });
     }
+    if (p.viaPayPal) return { ...p, motivo: p.importo < 0 ? "Pagamento fatto con PayPal: scelga la voce di quello che si è pagato (per esempio «spese per il culto»), non una voce «PayPal». Se la parrocchia usa PayPal spesso, conviene aggiungerlo in Impostazioni → Cassa e banche e caricare anche il file di PayPal."
+      : "Soldi arrivati tramite PayPal: scelga la voce dell'entrata." };
     return { ...p, motivo: "Divisio non sa quale voce usare: la scelga lei." };
   });
 }

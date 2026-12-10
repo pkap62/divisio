@@ -3,7 +3,7 @@
 // togliere singoli movimenti e, anche dopo, togliere un'intera importazione.
 
 import { tabellaDaTesto, testoDelFile, leggiEstratto, impronta, CAMPI, saldoFinale } from "../dominio/estrattoConto.js";
-import { preparaRighe, completa, aggiornaStato, movimentoProposta, datiBanca, modalitaDaTesto, ricorda, importazioni, maiuscole, CASSA_CONTANTI } from "../dominio/banca.js";
+import { preparaRighe, completa, aggiornaStato, movimentoProposta, datiBanca, modalitaDaTesto, ricorda, importazioni, maiuscole, CASSA_CONTANTI, eConPayPal } from "../dominio/banca.js";
 import { segnaPagata, tornaDaPagare } from "../dominio/scadenzario.js";
 import { scelteGestione, chiaveScelta, leggiChiave, nomeScelta } from "../dominio/gestioni.js";
 import { chiaveFornitore } from "../dominio/fatture.js";
@@ -19,6 +19,10 @@ let imp = null;   // importazione in corso: { nomeFile, tabella, lettura, colonn
 
 const banche = (arch) => casseInOrdine(arch.contiAttivi()).filter((c) => c.codice !== CASSA_CONTANTI);
 const casse = (arch) => casseInOrdine(arch.contiAttivi());
+/** Codice del conto PayPal in Divisio ("" se la parrocchia non l'ha aggiunto in Impostazioni → Cassa e banche). */
+const contoPayPal = (arch) => casse(arch).find((c) => eConPayPal(c.nome))?.codice ?? "";
+/** Pagamento PayPal visto dalla banca e registrato come spesa: la scelta non si copia né si ricorda (ogni pagamento è diverso). */
+const spesaViaPayPal = (p) => p.viaPayPal && p.tipo !== "spostamento";
 const n_ = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 const CHIAVE_FORMATO = "formato-banca:";
 
@@ -58,7 +62,8 @@ async function carica(file, ctx) {
   const noto = formatoRicordato(ctx.arch, tabella);
   const lettura = noto ? leggiEstratto(tabella, { colonne: structuredClone(noto.colonne), riga: noto.riga }) : leggiEstratto(tabella);
   const bs = banche(ctx.arch);
-  const cassa = noto?.cassa && bs.some((b) => b.codice === noto.cassa) ? noto.cassa : bs.length === 1 ? bs[0].codice : "";
+  const pp = contoPayPal(ctx.arch);
+  const cassa = lettura.paypal ? pp : noto?.cassa && bs.some((b) => b.codice === noto.cassa) ? noto.cassa : bs.length === 1 ? bs[0].codice : "";
   imp = { nomeFile: file.name, tabella, lettura, noto: Boolean(noto), colonne: structuredClone(lettura.colonne ?? {}), riga: lettura.rigaTitoli ?? -1,
     cassa, righe: [], filtro: "tutti", ricorda: true, colonneAperte: !lettura.ok || lettura.indovinate };
   prepara(ctx);
@@ -79,7 +84,7 @@ function prepara(ctx) {
   }
   imp.righe = preparaRighe(imp.lettura.righe, {
     cassa: imp.cassa, movimenti: arch.movimenti(), fatture: arch.fatture(), memorie, fornitori: [...fornitori.values()],
-    contiAttivi: new Set(arch.contiAttivi().map((c) => c.codice)), casse: casse(arch).map((c) => c.codice),
+    contiAttivi: new Set(arch.contiAttivi().map((c) => c.codice)), casse: casse(arch).map((c) => c.codice), paypal: contoPayPal(arch),
   }).map((p) => ({ ...p, quotaTeatro: gs.length ? p.quotaTeatro : 0 }));
 }
 
@@ -102,7 +107,8 @@ function vistaCarica() {
   return `<div class="card zona-file" id="zona-banca">
     <h3>Carica un estratto conto</h3>
     <ol class="passi">
-      <li>Nella banca online cerchi l'elenco dei movimenti del conto e lo scarichi in formato <b>CSV</b> o <b>Excel</b> (per esempio un trimestre).</li>
+      <li>Nella banca online cerchi l'elenco dei movimenti del conto e lo scarichi in formato <b>CSV</b> o <b>Excel</b> (per esempio un trimestre).
+        Per PayPal: nel sito di PayPal, «Attività» → «Report» → «Scarica attività», in formato CSV.</li>
       <li>Trascini qui il file, oppure lo scelga dal computer.</li>
       <li>Controlli le proposte di Divisio, corregga quelle sbagliate e confermi.</li>
     </ol>
@@ -128,6 +134,10 @@ function vistaImportazione(ctx) {
     ${vistaColonne()}
     ${l.ok ? `<label class="campo">Su quale conto della parrocchia sono questi movimenti?</label>
       <div class="scelta">${bs.map((c) => `<button type="button" class="${c.codice === imp.cassa ? "on sposta" : ""}" data-azione="cassa" data-v="${c.codice}">${esc(c.nome)}</button>`).join("")}</div>
+      ${l.paypal && !contoPayPal(arch) ? `<div class="avviso"><b>È il file dei movimenti di PayPal.</b> Per caricarlo, prima aggiunga PayPal in Impostazioni → Cassa e banche
+        (scelga «PayPal» nell'elenco), poi carichi di nuovo il file. <div class="riga-bottoni"><button class="btn sec" data-azione="vaiImpostazioni">Vai alle Impostazioni</button></div></div>`
+      : l.paypal && imp.cassa === contoPayPal(arch) ? `<p class="hint">È il file dei movimenti di PayPal: Divisio lo carica sul conto ${esc(arch.nomeConto(imp.cassa))}.
+        Quando PayPal non aveva credito e ha preso i soldi dalla banca o dalla carta, quella riga è un passaggio di soldi, non un'entrata.</p>` : ""}
       ${imp.cassa ? "" : `<div class="avviso">Scelga il conto: poi Divisio prepara le proposte.</div>`}` : ""}
   </div>
   ${imp.righe.length ? vistaRighe(ctx) : ""}`;
@@ -253,9 +263,10 @@ function riepilogoHTML(ctx) {
   const prima = movimentiAnno(arch.movimenti(), anno).filter((m) => m.data <= ultima);
   const dopo = saldo(imp.cassa, totaliPerConto([...prima, ...nuovi.filter((m) => m.data <= ultima)]));
   const sf = saldoFinale(imp.lettura.righe);
+  const fonte = imp.lettura.paypal ? "PayPal" : "la banca";
   const controllo = sf && sf.data === ultima
-    ? (sf.saldo === dopo ? `<div class="ok">✓ Dopo la registrazione il saldo di ${esc(nomeBanca)} in Divisio al ${dataIt(ultima)} sarà <b>${eur(dopo)}</b>: coincide con quello della banca.</div>`
-      : `<div class="avviso">Dopo la registrazione il saldo di ${esc(nomeBanca)} in Divisio al ${dataIt(ultima)} sarà <b>${eur(dopo)}</b>, ma per la banca è <b>${eur(sf.saldo)}</b> (differenza ${eur(dopo - sf.saldo)}).
+    ? (sf.saldo === dopo ? `<div class="ok">✓ Dopo la registrazione il saldo di ${esc(nomeBanca)} in Divisio al ${dataIt(ultima)} sarà <b>${eur(dopo)}</b>: coincide con quello ${imp.lettura.paypal ? "di PayPal" : "della banca"}.</div>`
+      : `<div class="avviso">Dopo la registrazione il saldo di ${esc(nomeBanca)} in Divisio al ${dataIt(ultima)} sarà <b>${eur(dopo)}</b>, ma per ${fonte} è <b>${eur(sf.saldo)}</b> (differenza ${eur(dopo - sf.saldo)}).
          Controlli i movimenti non registrati e i saldi di apertura (Impostazioni).</div>`)
     : `<div class="nota">Dopo la registrazione il saldo di ${esc(nomeBanca)} in Divisio al ${dataIt(ultima)} sarà <b>${eur(dopo)}</b>.
        Lo confronti con il saldo scritto nell'estratto conto: se non coincide, controlli i movimenti non registrati e i saldi di apertura (Impostazioni).</div>`;
@@ -268,11 +279,26 @@ function riepilogoHTML(ctx) {
       uscite ${eur(somma((p) => p.importo < 0 && p.tipo !== "spostamento"))}, spostamenti tra casse ${eur(somma((p) => p.tipo === "spostamento"))}${fatture ? `; ${n_(fatture, "fattura segnata pagata", "fatture segnate pagate")}` : ""}.
       ${esclusi ? `Non registrati: ${esclusi}.` : ""}</p>
     ${controllo}
+    ${avvisiPayPal(ctx, scelte, dopo, ultima)}
     ${mancano.length ? `<div class="avviso">Manca la voce per ${n_(mancano.length, "movimento", "movimenti")}: la scelga oppure tolga la spunta. <a href="#" data-azione="filtro" data-v="da-completare">Mostrali</a></div>` : ""}
     <label class="spunta-riga"><input type="checkbox" class="spunta-grande" data-cambia="ricorda" ${imp.ricorda ? "checked" : ""}>
       Ricorda le scelte: la prossima volta Divisio le proporrà già per gli stessi nomi</label>
     <div class="riga-bottoni"><button class="btn" data-azione="registra" ${!scelte.length || mancano.length ? "disabled" : ""}>${daRegistrare ? `Registra ${n_(daRegistrare, "movimento", "movimenti")} in contabilità` : "Conferma le scelte"}</button>
       <button class="btn sec" data-azione="scarta">Scarta l'importazione</button></div>`;
+}
+
+/** Avvisi sui pagamenti PayPal: file della banca con passaggi a PayPal; PayPal che in Divisio andrebbe sotto zero. */
+function avvisiPayPal(ctx, scelte, dopo, ultima) {
+  const pp = contoPayPal(ctx.arch);
+  if (!pp) return "";
+  if (imp.cassa === pp) {
+    return dopo < 0 ? `<div class="avviso">Così PayPal in Divisio al ${dataIt(ultima)} andrebbe <b>sotto zero</b> (${eur(dopo)}): PayPal non può spendere soldi che non ha.
+      Probabilmente mancano i soldi che PayPal ha preso dalla banca o dalla carta. Per quei pagamenti carichi anche l'estratto conto della banca
+      (le righe «PayPal» diventano passaggi di soldi verso PayPal), oppure li registri con «⇄ Sposta soldi».</div>` : "";
+  }
+  const passaggi = scelte.filter((p) => p.viaPayPal && p.tipo === "spostamento" && p.altra === pp && p.importo < 0);
+  return passaggi.length ? `<div class="nota">${n_(passaggi.length, "pagamento fatto", "pagamenti fatti")} con PayPal: qui ${passaggi.length === 1 ? "diventa un passaggio" : "diventano passaggi"} di soldi verso PayPal.
+    Le spese vere, con la loro voce, si registrano caricando anche il <b>file dei movimenti di PayPal</b>: altrimenti in Divisio mancano.</div>` : "";
 }
 
 function vistaFatte(ctx) {
@@ -322,6 +348,7 @@ function propaga(p) {
   const cambiati = [];
   for (const x of imp.righe) {
     if (x === p || !x.includi || x.chiave !== p.chiave || x.firma !== p.firma || Math.sign(x.importo) !== Math.sign(p.importo)) continue;
+    if (spesaViaPayPal(p) || (x.viaPayPal && p.tipo !== "spostamento")) continue;   // ogni pagamento PayPal è una spesa diversa
     if (!["nessuno", "copiato"].includes(x.livello) || x.stato === "fattura") continue;
     Object.assign(x, { tipo: p.tipo, voce: p.voce, altra: p.altra, quotaTeatro: p.quotaTeatro, livello: "copiato",
       motivo: `Come per l'altro movimento ${p.controparte?.nome ? "di " + maiuscole(p.controparte.nome) : "uguale"} del ${dataIt(p.data)}.` });
@@ -434,7 +461,7 @@ export const azioni = {
         if (err.length) { toast(`Movimento del ${dataIt(p.data)} (${p.descr}): ${err[0]}`); return; }
         movimenti.push(m);
       }
-      if (imp.ricorda && p.chiave && !(p.stato === "fattura" && p.usaFattura && !p.voce)) memorie.set(p.chiave, ricorda(memorie.get(p.chiave) ?? arch.impostazione(p.chiave), p, oggi));
+      if (imp.ricorda && p.chiave && !spesaViaPayPal(p) && !(p.stato === "fattura" && p.usaFattura && !p.voce)) memorie.set(p.chiave, ricorda(memorie.get(p.chiave) ?? arch.impostazione(p.chiave), p, oggi));
     }
     const impostazioni = [...[...memorie].map(([chiave, valore]) => ({ chiave, valore })), ...[...fornitori].map(([chiave, valore]) => ({ chiave, valore }))];
     const titoli = imp.riga >= 0 ? imp.tabella[imp.riga] : null;

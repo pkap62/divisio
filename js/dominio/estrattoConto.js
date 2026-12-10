@@ -262,6 +262,40 @@ export function indovinaColonne(tabella) {
   return { colonne, riga: -1 };
 }
 
+/* ---------- file delle attività di PayPal ---------- */
+
+// PayPal fa scaricare le attività in CSV con colonne proprie: «Lordo», «Tariffa», «Netto», «Saldo», «Nome»,
+// «Tipo» (o «Descrizione», che in PayPal è il tipo di operazione), «Stato», «Valuta» (la divisa: EUR, USD…).
+const NOMI_PAYPAL = {
+  data: ["data", "date"],
+  importo: ["lordo", "gross"],
+  tariffa: ["tariffa", "commissione", "fee"],
+  saldo: ["saldo", "balance"],
+  divisa: ["valuta", "currency", "divisa"],
+  nome: ["nome", "name"],
+  causale: ["tipo", "descrizione", "type", "description"],
+  stato: ["stato", "status"],
+  oggetto: ["titolo oggetto", "item title", "oggetto"],
+};
+
+/** La riga dei titoli è quella di un file di PayPal? Restituisce le colonne, oppure null. */
+export function colonnePayPal(titoli) {
+  const norm = titoli.map(normaTitolo);
+  if (!norm.includes("lordo") && !norm.includes("gross")) return null;
+  if (!norm.some((t) => ["netto", "net", "tariffa", "fee"].includes(t))) return null;
+  const colonne = { paypal: [1] };
+  for (const [campo, nomi] of Object.entries(NOMI_PAYPAL)) {
+    const i = nomi.map((n) => norm.indexOf(n)).find((x) => x >= 0);
+    if (i !== undefined) colonne[campo] = [i];
+  }
+  return colonne.data && colonne.importo ? colonne : null;
+}
+
+// Stati di PayPal con cui i soldi si sono mossi davvero ("Rimborsato" = pagamento poi restituito: il rimborso è un'altra riga).
+const STATO_BUONO = /complet|rimborsat|refund|cleared|eseguit/;
+// Blocchi e autorizzazioni: PayPal mette da parte i soldi per un po' e poi li rilascia; non sono spese né entrate.
+const SOLO_BLOCCO = /autorizzazion|authoriz|\bblocc|rilascio|\bhold\b|storno di blocco|void/;
+
 /** Impronta del formato del file (i titoli delle colonne): con questa Divisio riconosce i file successivi della stessa banca. */
 export const impronta = (titoli) => titoli.map(normaTitolo).join("|").slice(0, 400);
 
@@ -283,6 +317,12 @@ export function leggiEstratto(tabella, opz = {}) {
   let scelta;
   if (opz.colonne) scelta = { colonne: opz.colonne, riga: opz.riga ?? -1, indovinate: false };
   else {
+    for (let i = 0; i < Math.min(tabella.length, 40) && !scelta; i++) {
+      const pp = colonnePayPal(tabella[i]);
+      if (pp) scelta = { colonne: pp, riga: i, indovinate: false };
+    }
+  }
+  if (!scelta) {
     const t = trovaTitoli(tabella);
     if (t) scelta = { colonne: t.colonne, riga: t.riga, indovinate: false };
     else { const g = indovinaColonne(tabella); if (g) scelta = { ...g, indovinate: true }; }
@@ -325,15 +365,33 @@ export function leggiEstratto(tabella, opz = {}) {
     if (Number.isNaN(importo)) { scartate.push({ n, testo, motivo: "l'importo non si legge" }); return; }
     if (importo === 0) { scartate.push({ n, testo, motivo: "l'importo è zero" }); return; }
     const divisa = c.divisa ? String(r[c.divisa[0]] ?? "").trim().toUpperCase() : "";
-    if (divisa && !/^(EUR|EURO|€)$/.test(divisa)) { scartate.push({ n, testo, motivo: `è in ${divisa}: la registri a mano in euro` }); return; }
+    if (divisa && !/^(EUR|EURO|€)$/.test(divisa)) {
+      scartate.push({ n, testo, motivo: c.paypal ? `è in ${divisa}: conta la riga in euro «Conversione di valuta» dello stesso pagamento` : `è in ${divisa}: la registri a mano in euro` });
+      return;
+    }
+    const saldo = c.saldo ? leggiImporto(r[c.saldo[0]]) : NaN;
+    if (c.paypal) {
+      const stato = c.stato ? normaTitolo(r[c.stato[0]]) : "";
+      if (stato && !STATO_BUONO.test(stato)) { scartate.push({ n, testo, motivo: `per PayPal è «${String(r[c.stato[0]]).trim()}»: i soldi non si sono mossi` }); return; }
+      if (SOLO_BLOCCO.test(normaTitolo(causale))) { scartate.push({ n, testo, motivo: "è un blocco temporaneo di PayPal, non una spesa né un'entrata" }); return; }
+      const nome = unisci(r, c.nome).join(" ");
+      const oggetto = unisci(r, c.oggetto).join(" ");
+      const descrizione = [causale, nome, oggetto].filter(Boolean).join(" - ") || "(senza descrizione)";
+      const tariffa = c.tariffa ? leggiImporto(r[c.tariffa[0]]) : NaN;
+      const conTariffa = !Number.isNaN(tariffa) && tariffa !== 0;
+      // il saldo scritto da PayPal è quello dopo la commissione: va sulla riga della commissione
+      righe.push({ n, data, valuta: "", importo, descrizione, causale, nome, categoria: "", saldo: conTariffa || Number.isNaN(saldo) ? null : saldo, testo, paypal: true });
+      if (conTariffa) righe.push({ n, data, valuta: "", importo: -Math.abs(tariffa), descrizione: `Commissione PayPal - ${nome || causale}`, causale: "Commissione PayPal", nome: "",
+        categoria: "", saldo: Number.isNaN(saldo) ? null : saldo, testo, paypal: true, commissione: true });
+      return;
+    }
     // la causale serve solo se è un testo (non un codice come "260")
     const descrizione = [causale && !soloCodice(causale) && !descrizioni.some((d) => normaTitolo(d).startsWith(normaTitolo(causale))) ? causale : "", ...descrizioni].filter(Boolean).join(" - ");
-    const saldo = c.saldo ? leggiImporto(r[c.saldo[0]]) : NaN;
     righe.push({ n, data, valuta: c.valuta ? leggiData(r[c.valuta[0]]) : "", importo, descrizione: descrizione || causale || "(senza descrizione)",
       causale, categoria: unisci(r, c.categoria).join(" / "), saldo: Number.isNaN(saldo) ? null : saldo, testo });
   });
   if (!righe.length) return { ok: false, errore: "Nel file non ci sono movimenti con data e importo.", titoli, rigaTitoli: scelta.riga, colonne: c, numeroColonne, scartate, tabella: tabella.slice(0, 12) };
-  return { ok: true, titoli, rigaTitoli: scelta.riga, colonne: c, indovinate: scelta.indovinate, impronta: scelta.riga >= 0 ? impronta(titoli) : "", righe, scartate, numeroColonne, tabella: tabella.slice(0, 12) };
+  return { ok: true, paypal: Boolean(c.paypal), titoli, rigaTitoli: scelta.riga, colonne: c, indovinate: scelta.indovinate, impronta: scelta.riga >= 0 ? impronta(titoli) : "", righe, scartate, numeroColonne, tabella: tabella.slice(0, 12) };
 }
 
 /**
