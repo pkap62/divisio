@@ -54,7 +54,7 @@
     <line x1="23" y1="57" x2="43" y2="25" stroke="#e0b252" stroke-width="8" stroke-linecap="round"/></svg></div>
   <p>Contabilità parrocchiale semplice adatta alle parrocchie della Diocesi di Firenze</p>
   <p class="autore">Software ideato da Don Paolo Capecchi e realizzato con Intelligenza artificiale</p>
-  <p class="versione">Versione <span id="versione">0.19.1</span></p>
+  <p class="versione">Versione <span id="versione">0.19.2</span></p>
 </header>
 
 <h1>Guida per iniziare e per l'uso di ogni giorno</h1>
@@ -95,7 +95,7 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 <div class="box attenzione"><b>ATTENZIONE: Divisio è in fase sperimentale.</b> Controlli sempre movimenti, totali e Rendiconto prima di usarli
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
 
-<div class="box nota novita"><b>Novità della versione 0.19.1:</b> dal sito di PayPal si scarica il report <b>«Incide sul saldo»</b> (capitolo 11, «Pagamenti con PayPal»): ora Divisio conta anche i soldi presi dalla banca che PayPal segna «In sospeso», e avvisa se si carica per errore il report «Pagamenti completati».</div>
+<div class="box nota novita"><b>Novità della versione 0.19.1:</b> dal sito di PayPal si scarica il report <b>«Incide sul saldo»</b> (capitolo 11, «Pagamenti con PayPal»): ora Divisio conta anche i soldi presi dalla banca che PayPal segna «In sospeso», e avvisa se si carica per errore il report «Pagamenti completati». Dalla 0.19.2 rifiuta i report di PayPal per commercianti (per esempio «riconciliazione del saldo»).</div>
 <div class="box nota novita"><b>Novità della versione 0.19:</b> <b>PayPal</b> nella pagina Banca (capitolo 11). Quando PayPal non ha credito prende i soldi
 dalla banca o dalla carta: Divisio ora lo riconosce, così ogni spesa è contata una volta sola e con la sua voce. Si può caricare anche il file dei movimenti di PayPal.</div>
 
@@ -553,6 +553,7 @@ La scelta viene ricordata per i file successivi della stessa banca.</p>
   <tr><td><b>Incide sul saldo</b></td><td>Solo le righe che cambiano il saldo di PayPal, compresi i soldi presi dalla banca o dalla carta («Bonifico bancario sul conto PayPal»).</td><td><b>Questo.</b> Il saldo torna con quello di PayPal.</td></tr>
   <tr><td>Tutte le transazioni</td><td>Le stesse righe, più le autorizzazioni che non spostano soldi.</td><td>Va bene anche questo: Divisio salta le righe in più.</td></tr>
   <tr><td>Pagamenti completati</td><td>Solo le righe «Completata»: <b>mancano i soldi presi dalla banca</b>, che PayPal segna «In sospeso».</td><td><b>Non usarlo:</b> PayPal andrebbe sotto zero. Divisio se ne accorge e lo dice.</td></tr>
+  <tr><td>Report per commercianti (per esempio «riconciliazione del saldo», file con un nome lungo come «…BALANCE_RECONCILIATION_REPORT…»)</td><td>Un elenco tecnico, senza descrizioni né soldi presi dalla banca.</td><td><b>Non usarlo:</b> Divisio non lo carica e chiede «Incide sul saldo».</td></tr>
 </table>
 <ul>
   <li>Le righe «Bonifico bancario sul conto PayPal» restano «In sospeso» per qualche giorno, finché la banca non addebita i soldi: Divisio le conta lo stesso, perché PayPal ha già pagato con quei soldi.</li>
@@ -670,7 +671,7 @@ e si può annullare subito con <span class="bottone">↶ Annulla</span>. In UNIO
   <tr><td>Non vedo l'ultima versione</td><td>Chiuda e riapra Divisio (a volte serve aspettare una decina di minuti dalla pubblicazione).</td></tr>
 </table>
 
-<footer>Divisio · guida aggiornata all'11 dicembre 2026 (versione <span class="versione-guida">0.19.1</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
+<footer>Divisio · guida aggiornata all'11 dicembre 2026 (versione <span class="versione-guida">0.19.2</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
 I conti di ogni parrocchia restano sui suoi computer e nel suo Google Drive.</footer>
 </div>
 <script type="module">

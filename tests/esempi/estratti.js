@@ -97,3 +97,11 @@ export const PAYPAL_COMPLETATI = [TITOLI_PP,
   rigaPP("04/02/2026", "PayPal", "Storno di blocco conto generico", "Completata", "10,00", "0,00", "10,00", "18,87"),
   rigaPP("10/02/2026", "Fornitore Esempio Srl", "Pagamento preautorizzato utenza", "Completata", "-30,00", "0,00", "-30,00", "-11,13", "Ordine 123"),
 ].join("\n") + "\n";
+
+// Report di PayPal per commercianti («riconciliazione del saldo»): da non caricare. Dati inventati.
+export const PAYPAL_RICONCILIAZIONE = `﻿"RH","Nome report","Stato report","Data e ora di inizio del report","Data e ora di fine del report","Data e ora di generazione del report","Gerarchia","Fuso orario"
+"RH","BALANCE_RECONCILIATION_REPORT","Success","2025/12/31 00:00:00 +0100","2026/12/11 12:30:00 +0100","2026/12/11 16:19:02 +0100","XXXXXXXXXXXXX","Europe/Berlin"
+"RD","Codice conto commerciante","Codice record","Codice record correlato","Data/ora di creazione","Tipo di record","Valuta transazione","Importo lordo transazione","Nome cliente"
+"RD","XXXXXXXXXXXXX","0CC0000000000001","","2026-01-06 11:06:49 +0100","Sale","EUR","10.00","Mario Esempio"
+"RD","XXXXXXXXXXXXX","0CC0000000000002","","2026-01-20 12:15:01 +0100","Sale","EUR","-109.39","Negozio Esempio"
+`;

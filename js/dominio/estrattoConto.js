@@ -304,6 +304,28 @@ const TARIFFA_A_PARTE = /^(tariffa|commissione|fee)\b/;
 /** Impronta del formato del file (i titoli delle colonne): con questa Divisio riconosce i file successivi della stessa banca. */
 export const impronta = (titoli) => titoli.map(normaTitolo).join("|").slice(0, 400);
 
+// Report di PayPal per i commercianti (riconciliazione del saldo, liquidazioni, dettaglio transazioni…): righe che iniziano
+// con un codice di due lettere (RH, FH, SH, CH, RD…) e titoli come «Codice conto commerciante». Non sono il file dei movimenti.
+const NOMI_REPORT_PAYPAL = {
+  balance_reconciliation_report: "riconciliazione del saldo",
+  settlement_report: "liquidazione",
+  transaction_detail_report: "dettaglio delle transazioni",
+};
+
+/** Il file è un report di PayPal per commercianti, da non caricare? Restituisce il messaggio da mostrare, altrimenti "". */
+export function reportPayPalDaEvitare(tabella) {
+  const prime = (tabella ?? []).slice(0, 6).map((r) => r.map((x) => String(x ?? "").replace(/^﻿/, "").trim()));
+  const codiceRiga = prime.length >= 2 && prime.every((r) => !r.some(Boolean) || /^[A-Z]{2}$/.test(r[0])) && ["RH", "FH", "SH", "CH"].includes(prime[0][0]);
+  const titoli = prime.flat().map(normaTitolo);
+  const commerciante = titoli.includes("codice conto commerciante") || titoli.includes("merchant account id");
+  if (!codiceRiga && !commerciante) return "";
+  const nome = prime.flat().find((x) => /_REPORT$/i.test(x)) ?? "";
+  const it = NOMI_REPORT_PAYPAL[nome.toLowerCase()];
+  return `È un report di PayPal per i commercianti${it ? ` («${it}»)` : nome ? ` (${nome})` : ""}, non il file dei movimenti: `
+    + "Divisio non lo carica, perché non ha le descrizioni, le commissioni e i soldi presi dalla banca. "
+    + "Sul sito di PayPal vada in «Attività» → «Report» → «Scarica attività», scelga «Incide sul saldo» e il formato CSV, e carichi quel file.";
+}
+
 /**
  * Il file di PayPal torna con il suo saldo? Dal saldo della prima riga, sommando le righe lette, si deve arrivare al saldo dell'ultima.
  * Se non torna mancano righe: succede con il report «Pagamenti completati», che non contiene i soldi presi dalla banca.

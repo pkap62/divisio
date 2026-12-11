@@ -8,6 +8,9 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.2 – PayPal: report per commercianti rifiutati**
+- Il report «riconciliazione del saldo» di PayPal (e gli altri report per commercianti, con righe RH/RD) non si carica più come se fosse un estratto conto: Divisio spiega che serve «Incide sul saldo».
+
 **0.19.1 – PayPal: il report giusto**
 - Provato con file veri di PayPal. Le righe «Bonifico bancario sul conto PayPal» (soldi presi dalla banca) sono «In sospeso» per qualche giorno: ora si contano lo stesso, come passaggi di soldi. Prima PayPal in Divisio andava sotto zero.
 - Le «Tariffa partner» (commissioni su una riga a parte) sono commissioni di PayPal.

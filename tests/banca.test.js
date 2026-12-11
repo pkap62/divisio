@@ -1,10 +1,10 @@
 import { test, uguale, vero, contiene } from "./mini.js";
-import { tabellaDaTesto, leggiEstratto, leggiData, leggiImporto, separatore, testoDelFile, saldoFinale, impronta } from "../js/dominio/estrattoConto.js";
+import { tabellaDaTesto, leggiEstratto, leggiData, leggiImporto, separatore, testoDelFile, saldoFinale, impronta, reportPayPalDaEvitare } from "../js/dominio/estrattoConto.js";
 import { controparte, maiuscole, firma, preparaRighe, completa, movimentoProposta, ricorda, importazioni, trovaFattura, numeroNelTesto, impronteRighe } from "../js/dominio/banca.js";
 import { righeDaFoglio, testiCondivisi, stiliData } from "../js/dati/xlsx.js";
 import { verificaMovimento, quadra } from "../js/dominio/scritture.js";
 import { sottocontiIniziali } from "../js/dominio/piano.js";
-import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO, PAYPAL, BANCA_PAYPAL, PAYPAL_SALDO, PAYPAL_COMPLETATI } from "./esempi/estratti.js";
+import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO, PAYPAL, BANCA_PAYPAL, PAYPAL_SALDO, PAYPAL_COMPLETATI, PAYPAL_RICONCILIAZIONE } from "./esempi/estratti.js";
 
 const BANCA = "A02-01-02";
 const conti = new Map([...sottocontiIniziali(), { codice: BANCA, nome: "Banca Esempio" }, { codice: "P02-05-04", nome: "Gestione teatro" }].map((c) => [c.codice, c]));
@@ -279,6 +279,13 @@ test("PayPal, report «Pagamenti completati»: Divisio si accorge che mancano ri
   const l = leggi(PAYPAL_COMPLETATI);
   vero(l.ok, l.errore);
   uguale(l.paypalIncompleto, { calcolato: -2113, scritto: -1113 });
+});
+
+test("PayPal: il report per commercianti («riconciliazione del saldo») si rifiuta e si chiede «Incide sul saldo»", () => {
+  const m = reportPayPalDaEvitare(tabellaDaTesto(PAYPAL_RICONCILIAZIONE));
+  vero(m.includes("riconciliazione del saldo") && m.includes("Incide sul saldo"), m);
+  for (const buono of [PAYPAL, PAYPAL_SALDO, PAYPAL_COMPLETATI, BANCA_PAYPAL, BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI])
+    uguale(reportPayPalDaEvitare(tabellaDaTesto(buono)), "", "un file normale non si rifiuta");
 });
 
 test("PayPal: lo stesso passaggio di soldi non si registra due volte (prima la banca o prima PayPal)", () => {

@@ -2,7 +2,7 @@
 // Regola: in contabilità non entra nulla finché l'utente non controlla e conferma. Si può scartare tutto,
 // togliere singoli movimenti e, anche dopo, togliere un'intera importazione.
 
-import { tabellaDaTesto, testoDelFile, leggiEstratto, impronta, CAMPI, saldoFinale } from "../dominio/estrattoConto.js";
+import { tabellaDaTesto, testoDelFile, leggiEstratto, impronta, CAMPI, saldoFinale, reportPayPalDaEvitare } from "../dominio/estrattoConto.js";
 import { preparaRighe, completa, aggiornaStato, movimentoProposta, datiBanca, modalitaDaTesto, ricorda, importazioni, maiuscole, CASSA_CONTANTI, eConPayPal } from "../dominio/banca.js";
 import { segnaPagata, tornaDaPagare } from "../dominio/scadenzario.js";
 import { scelteGestione, chiaveScelta, leggiChiave, nomeScelta } from "../dominio/gestioni.js";
@@ -59,6 +59,8 @@ async function carica(file, ctx) {
   let tabella;
   try { tabella = await tabellaDelFile(file); }
   catch (e) { console.error(e); imp = { nomeFile: file.name, errore: e.message || "Il file non si riesce a leggere." }; ctx.aggiorna(); return; }
+  const daEvitare = reportPayPalDaEvitare(tabella);
+  if (daEvitare) { imp = { nomeFile: file.name, errore: daEvitare }; ctx.aggiorna(); return; }
   const noto = formatoRicordato(ctx.arch, tabella);
   const lettura = noto ? leggiEstratto(tabella, { colonne: structuredClone(noto.colonne), riga: noto.riga }) : leggiEstratto(tabella);
   const bs = banche(ctx.arch);
