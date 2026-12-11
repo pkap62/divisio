@@ -275,6 +275,16 @@ test("PayPal, report «Incide sul saldo»: il bonifico dalla banca in sospeso co
   uguale([p[5].stato, p[5].tipo, p[5].altra], ["pronto", "spostamento", BANCA], "soldi presi dalla banca: passaggio di soldi");
 });
 
+test("PayPal: un formato ricordato senza PayPal (da una versione vecchia) non nasconde il file di PayPal", () => {
+  const vecchio = { data: [0], importo: [7], descrizione: [13], valuta: [0], categoria: [13], divisa: [6] };
+  const l = leggiEstratto(tabellaDaTesto(PAYPAL_SALDO), { colonne: vecchio, riga: 0 });
+  vero(l.ok && l.paypal, "riconosciuto come file di PayPal");
+  uguale(l.righe.map((r) => r.importo), [2000, -103, -10, -1000, -3000, 2113]);
+  // un formato ricordato di una banca resta com'è
+  const b = leggi(BPM);
+  uguale(leggiEstratto(tabellaDaTesto(BPM), { colonne: JSON.parse(JSON.stringify(b.colonne)), riga: b.rigaTitoli }).paypal, false);
+});
+
 test("PayPal, report «Pagamenti completati»: Divisio si accorge che mancano righe", () => {
   const l = leggi(PAYPAL_COMPLETATI);
   vero(l.ok, l.errore);

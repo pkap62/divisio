@@ -361,7 +361,10 @@ const soloCodice = (s) => /^[\w.]{1,5}$/.test(s) && /\d/.test(s);   // es. "260"
 export function leggiEstratto(tabella, opz = {}) {
   if (!tabella?.length) return { ok: false, errore: "Il file è vuoto." };
   let scelta;
-  if (opz.colonne) scelta = { colonne: opz.colonne, riga: opz.riga ?? -1, indovinate: false };
+  // un abbinamento ricordato senza PayPal (salvato da una versione che non conosceva PayPal) non deve nascondere il file di PayPal
+  const ppRicordato = opz.colonne && !opz.colonne.paypal && (opz.riga ?? -1) >= 0 ? colonnePayPal(tabella[opz.riga] ?? []) : null;
+  if (ppRicordato) scelta = { colonne: ppRicordato, riga: opz.riga, indovinate: false };
+  else if (opz.colonne) scelta = { colonne: opz.colonne, riga: opz.riga ?? -1, indovinate: false };
   else {
     for (let i = 0; i < Math.min(tabella.length, 40) && !scelta; i++) {
       const pp = colonnePayPal(tabella[i]);

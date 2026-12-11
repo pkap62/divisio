@@ -8,6 +8,9 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.3 – PayPal riconosciuto anche con un formato ricordato vecchio**
+- Se Divisio aveva ricordato le colonne del file di PayPal da una versione che non conosceva PayPal, lo leggeva come un estratto conto qualsiasi (senza commissioni, con i blocchi temporanei). Ora il file di PayPal si riconosce sempre.
+
 **0.19.2 – PayPal: report per commercianti rifiutati**
 - Il report «riconciliazione del saldo» di PayPal (e gli altri report per commercianti, con righe RH/RD) non si carica più come se fosse un estratto conto: Divisio spiega che serve «Incide sul saldo».
 
