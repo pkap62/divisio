@@ -108,7 +108,7 @@ function vistaCarica() {
     <h3>Carica un estratto conto</h3>
     <ol class="passi">
       <li>Nella banca online cerchi l'elenco dei movimenti del conto e lo scarichi in formato <b>CSV</b> o <b>Excel</b> (per esempio un trimestre).
-        Per PayPal: nel sito di PayPal, «Attività» → «Report» → «Scarica attività», in formato CSV.</li>
+        Per PayPal: nel sito di PayPal, «Attività» → «Report» → «Scarica attività», scegliendo <b>«Incide sul saldo»</b> e il formato CSV.</li>
       <li>Trascini qui il file, oppure lo scelga dal computer.</li>
       <li>Controlli le proposte di Divisio, corregga quelle sbagliate e confermi.</li>
     </ol>
@@ -138,6 +138,9 @@ function vistaImportazione(ctx) {
         (scelga «PayPal» nell'elenco), poi carichi di nuovo il file. <div class="riga-bottoni"><button class="btn sec" data-azione="vaiImpostazioni">Vai alle Impostazioni</button></div></div>`
       : l.paypal && imp.cassa === contoPayPal(arch) ? `<p class="hint">È il file dei movimenti di PayPal: Divisio lo carica sul conto ${esc(arch.nomeConto(imp.cassa))}.
         Quando PayPal non aveva credito e ha preso i soldi dalla banca o dalla carta, quella riga è un passaggio di soldi, non un'entrata.</p>` : ""}
+      ${l.paypalIncompleto ? `<div class="avviso"><b>In questo file di PayPal mancano delle righe.</b> Sommando i movimenti si arriva a ${eur(l.paypalIncompleto.calcolato)},
+        ma l'ultimo saldo scritto nel file è ${eur(l.paypalIncompleto.scritto)}. Succede con il report «Pagamenti completati», che non contiene i soldi presi dalla banca o dalla carta.
+        Scarti questo file e scarichi da PayPal il report <b>«Incide sul saldo»</b>.</div>` : ""}
       ${imp.cassa ? "" : `<div class="avviso">Scelga il conto: poi Divisio prepara le proposte.</div>`}` : ""}
   </div>
   ${imp.righe.length ? vistaRighe(ctx) : ""}`;

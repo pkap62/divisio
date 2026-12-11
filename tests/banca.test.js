@@ -4,7 +4,7 @@ import { controparte, maiuscole, firma, preparaRighe, completa, movimentoPropost
 import { righeDaFoglio, testiCondivisi, stiliData } from "../js/dati/xlsx.js";
 import { verificaMovimento, quadra } from "../js/dominio/scritture.js";
 import { sottocontiIniziali } from "../js/dominio/piano.js";
-import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO, PAYPAL, BANCA_PAYPAL } from "./esempi/estratti.js";
+import { BPM, DUE_COLONNE, VIRGOLA, SENZA_TITOLI, HTML_XLS, XLSX_TESTI, XLSX_STILI, XLSX_FOGLIO, PAYPAL, BANCA_PAYPAL, PAYPAL_SALDO, PAYPAL_COMPLETATI } from "./esempi/estratti.js";
 
 const BANCA = "A02-01-02";
 const conti = new Map([...sottocontiIniziali(), { codice: BANCA, nome: "Banca Esempio" }, { codice: "P02-05-04", nome: "Gestione teatro" }].map((c) => [c.codice, c]));
@@ -260,6 +260,25 @@ test("PayPal: senza il conto PayPal la riga della banca è una spesa, con la voc
   const p = preparaRighe(leggi(BANCA_PAYPAL).righe, { ...senza, memorie });
   uguale(p.map((x) => [x.stato, x.tipo, x.voce]), [["da-completare", "uscita", ""], ["da-completare", "uscita", ""]]);
   vero(p[0].motivo.includes("PayPal"), p[0].motivo);
+});
+
+test("PayPal, report «Incide sul saldo»: il bonifico dalla banca in sospeso conta, i blocchi no, la «Tariffa partner» è una commissione", () => {
+  const l = leggi(PAYPAL_SALDO);
+  vero(l.ok && l.paypal, l.errore);
+  uguale(l.righe.map((r) => r.importo), [2000, -103, -10, -1000, -3000, 2113]);
+  uguale(l.scartate.map((s) => s.n), [4, 6]);
+  uguale([l.righe[2].commissione, l.righe[2].descrizione], [true, "Commissione PayPal - Tariffa partner"]);
+  uguale(l.paypalIncompleto, null, "il file torna con il suo saldo");
+  uguale(saldoFinale(l.righe), { data: "2026-02-10", saldo: 0 });
+  uguale(leggi(PAYPAL).paypalIncompleto, null);
+  const p = preparaRighe(l.righe, { ...basePP, cassa: PP });
+  uguale([p[5].stato, p[5].tipo, p[5].altra], ["pronto", "spostamento", BANCA], "soldi presi dalla banca: passaggio di soldi");
+});
+
+test("PayPal, report «Pagamenti completati»: Divisio si accorge che mancano righe", () => {
+  const l = leggi(PAYPAL_COMPLETATI);
+  vero(l.ok, l.errore);
+  uguale(l.paypalIncompleto, { calcolato: -2113, scritto: -1113 });
 });
 
 test("PayPal: lo stesso passaggio di soldi non si registra due volte (prima la banca o prima PayPal)", () => {

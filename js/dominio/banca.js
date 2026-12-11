@@ -240,7 +240,7 @@ const norm2 = (s) => norm(s).replace(/\s+/g, " ");
 export const eConPayPal = (testo) => /pay\s?pal/.test(norm(testo));
 
 // Nel file di PayPal: soldi presi dalla banca o dalla carta quando PayPal non ha credito, e soldi mandati da PayPal alla banca.
-const DA_BANCA = /(trasferiment|accredit|deposit|ricaric|finanziament).*(banc|carta|card|conto)|bank deposit|card deposit|general card|deposito generico|transfer from/;
+const DA_BANCA = /(trasferiment|accredit|deposit|ricaric|finanziament|bonific).*(banc|carta|card|conto)|bank deposit|card deposit|general card|deposito generico|transfer from/;
 const VERSO_BANCA = /(trasferiment|preliev|withdraw).*(banc|bank)|avviato dall.?utente|user initiated|general withdrawal|transfer to/;
 
 /** Riga del file di PayPal che è un passaggio di soldi con la banca (o la carta): "da" (entrano in PayPal) o "verso" (escono), altrimenti "". */

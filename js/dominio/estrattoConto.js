@@ -295,9 +295,33 @@ export function colonnePayPal(titoli) {
 const STATO_BUONO = /complet|rimborsat|refund|cleared|eseguit/;
 // Blocchi e autorizzazioni: PayPal mette da parte i soldi per un po' e poi li rilascia; non sono spese né entrate.
 const SOLO_BLOCCO = /autorizzazion|authoriz|\bblocc|rilascio|\bhold\b|storno di blocco|void/;
+// Soldi presi dalla banca o dalla carta per pagare («Bonifico bancario sul conto PayPal»): PayPal li segna «In sospeso»
+// finché la banca non li addebita, ma il pagamento è già fatto con quei soldi. Vanno contati anche se in sospeso.
+const DALLA_BANCA = /\bbanc|\bbank\b|\bcarta\b|\bcard\b/;
+// Commissioni scritte da PayPal su una riga a parte («Tariffa partner»).
+const TARIFFA_A_PARTE = /^(tariffa|commissione|fee)\b/;
 
 /** Impronta del formato del file (i titoli delle colonne): con questa Divisio riconosce i file successivi della stessa banca. */
 export const impronta = (titoli) => titoli.map(normaTitolo).join("|").slice(0, 400);
+
+/**
+ * Il file di PayPal torna con il suo saldo? Dal saldo della prima riga, sommando le righe lette, si deve arrivare al saldo dell'ultima.
+ * Se non torna mancano righe: succede con il report «Pagamenti completati», che non contiene i soldi presi dalla banca.
+ * Restituisce null se torna (o se non si può controllare), altrimenti { calcolato, scritto } in centesimi.
+ */
+function payPalIncompleto(righe) {
+  const prova = (el) => {
+    const i = el.findIndex((r) => r.saldo !== null);
+    const ultima = el.findLast((r) => r.saldo !== null);
+    if (i < 0 || ultima === el[i]) return null;
+    let saldo = el[i].saldo;
+    for (const r of el.slice(i + 1)) saldo += r.importo;
+    return saldo === ultima.saldo ? null : { calcolato: saldo, scritto: ultima.saldo };
+  };
+  const avanti = prova(righe);
+  // alcuni file hanno prima le righe più recenti
+  return avanti && prova([...righe].reverse()) ? avanti : null;
+}
 
 /* ---------- lettura completa ---------- */
 
@@ -372,13 +396,19 @@ export function leggiEstratto(tabella, opz = {}) {
     const saldo = c.saldo ? leggiImporto(r[c.saldo[0]]) : NaN;
     if (c.paypal) {
       const stato = c.stato ? normaTitolo(r[c.stato[0]]) : "";
-      if (stato && !STATO_BUONO.test(stato)) { scartate.push({ n, testo, motivo: `per PayPal è «${String(r[c.stato[0]]).trim()}»: i soldi non si sono mossi` }); return; }
+      const daBanca = importo > 0 && DALLA_BANCA.test(normaTitolo(causale)) && !SOLO_BLOCCO.test(normaTitolo(causale));
+      if (stato && !STATO_BUONO.test(stato) && !daBanca) { scartate.push({ n, testo, motivo: `per PayPal è «${String(r[c.stato[0]]).trim()}»: i soldi non si sono mossi` }); return; }
       if (SOLO_BLOCCO.test(normaTitolo(causale))) { scartate.push({ n, testo, motivo: "è un blocco temporaneo di PayPal, non una spesa né un'entrata" }); return; }
       const nome = unisci(r, c.nome).join(" ");
       const oggetto = unisci(r, c.oggetto).join(" ");
       const descrizione = [causale, nome, oggetto].filter(Boolean).join(" - ") || "(senza descrizione)";
       const tariffa = c.tariffa ? leggiImporto(r[c.tariffa[0]]) : NaN;
       const conTariffa = !Number.isNaN(tariffa) && tariffa !== 0;
+      if (importo < 0 && TARIFFA_A_PARTE.test(normaTitolo(causale))) {
+        righe.push({ n, data, valuta: "", importo, descrizione: `Commissione PayPal - ${causale}`, causale: "Commissione PayPal", nome: "",
+          categoria: "", saldo: Number.isNaN(saldo) ? null : saldo, testo, paypal: true, commissione: true });
+        return;
+      }
       // il saldo scritto da PayPal è quello dopo la commissione: va sulla riga della commissione
       righe.push({ n, data, valuta: "", importo, descrizione, causale, nome, categoria: "", saldo: conTariffa || Number.isNaN(saldo) ? null : saldo, testo, paypal: true });
       if (conTariffa) righe.push({ n, data, valuta: "", importo: -Math.abs(tariffa), descrizione: `Commissione PayPal - ${nome || causale}`, causale: "Commissione PayPal", nome: "",
@@ -391,7 +421,7 @@ export function leggiEstratto(tabella, opz = {}) {
       causale, categoria: unisci(r, c.categoria).join(" / "), saldo: Number.isNaN(saldo) ? null : saldo, testo });
   });
   if (!righe.length) return { ok: false, errore: "Nel file non ci sono movimenti con data e importo.", titoli, rigaTitoli: scelta.riga, colonne: c, numeroColonne, scartate, tabella: tabella.slice(0, 12) };
-  return { ok: true, paypal: Boolean(c.paypal), titoli, rigaTitoli: scelta.riga, colonne: c, indovinate: scelta.indovinate, impronta: scelta.riga >= 0 ? impronta(titoli) : "", righe, scartate, numeroColonne, tabella: tabella.slice(0, 12) };
+  return { ok: true, paypal: Boolean(c.paypal), paypalIncompleto: c.paypal ? payPalIncompleto(righe) : null, titoli, rigaTitoli: scelta.riga, colonne: c, indovinate: scelta.indovinate, impronta: scelta.riga >= 0 ? impronta(titoli) : "", righe, scartate, numeroColonne, tabella: tabella.slice(0, 12) };
 }
 
 /**

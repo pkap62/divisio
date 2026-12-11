@@ -72,3 +72,28 @@ export const BANCA_PAYPAL = `"Data contabile";"Data valuta";"Importo";"Divisa";"
 "03/03/2026";"02/03/2026";"-30";"EUR";"43";"pagamento pos - PAYPAL *LIBRERIAES 4000000000 IT";"";"Shopping";"Generico"
 "10/03/2026";"10/03/2026";"-45,5";"EUR";"50C";"addebito diretto sdd - sdd core: 5AAAAAAA0000000000000 paypal europe s.a.r.l. et cie s.c.a";"";"Shopping";"Generico"
 `;
+
+// Report di PayPal nel formato vero del sito (25 colonne, con «Stato»), dati inventati.
+const TITOLI_PP = `"Data","Orario","Fuso orario","Nome","Tipo","Stato","Valuta","Lordo","Tariffa","Netto","Indirizzo email mittente","Indirizzo email destinatario","Codice transazione","Titolo oggetto","Codice articolo","Nome opzione 1","Valore opzione 1","Nome opzione 2","Valore opzione 2","Codice transazione di riferimento","Numero personalizzato","Quantità","Codice ricevuta","Saldo","Oggetto"`;
+const rigaPP = (data, nome, tipo, stato, lordo, tariffa, netto, saldo, oggetto = "") =>
+  [data, "10:00:00", "CET", nome, tipo, stato, "EUR", lordo, tariffa, netto, "", "", "0BB0000000000000", oggetto, "", "", "", "", "", "", "", "1", "", saldo, oggetto].map((x) => `"${x}"`).join(",");
+
+// «Incide sul saldo»: c'è anche il bonifico dalla banca, «In sospeso» finché la banca non lo addebita.
+export const PAYPAL_SALDO = [TITOLI_PP,
+  rigaPP("05/01/2026", "Mario Esempio", "Pagamento Express Checkout", "Completata", "20,00", "-1,03", "18,97", "18,97", "Offerta alla parrocchia"),
+  rigaPP("05/01/2026", "", "Tariffa partner", "Completata", "-0,10", "0,00", "-0,10", "18,87", "Offerta alla parrocchia"),
+  rigaPP("03/02/2026", "PayPal", "Blocco conto per autorizzazione aperta", "In sospeso", "-10,00", "0,00", "-10,00", "8,87"),
+  rigaPP("04/02/2026", "Negozio Esempio", "Pagamento su sito web", "Completata", "-10,00", "0,00", "-10,00", "-1,13"),
+  rigaPP("04/02/2026", "PayPal", "Storno di blocco conto generico", "Completata", "10,00", "0,00", "10,00", "8,87"),
+  rigaPP("10/02/2026", "Fornitore Esempio Srl", "Pagamento preautorizzato utenza", "Completata", "-30,00", "0,00", "-30,00", "-21,13", "Ordine 123"),
+  rigaPP("10/02/2026", "", "Bonifico bancario sul conto PayPal ", "In sospeso", "21,13", "0,00", "21,13", "0,00", "Ordine 123"),
+].join("\n") + "\n";
+
+// «Pagamenti completati»: senza le righe in sospeso (manca il bonifico dalla banca); PayPal ricalcola il saldo su queste sole righe.
+export const PAYPAL_COMPLETATI = [TITOLI_PP,
+  rigaPP("05/01/2026", "Mario Esempio", "Pagamento Express Checkout", "Completata", "20,00", "-1,03", "18,97", "18,97", "Offerta alla parrocchia"),
+  rigaPP("05/01/2026", "", "Tariffa partner", "Completata", "-0,10", "0,00", "-0,10", "18,87", "Offerta alla parrocchia"),
+  rigaPP("04/02/2026", "Negozio Esempio", "Pagamento su sito web", "Completata", "-10,00", "0,00", "-10,00", "8,87"),
+  rigaPP("04/02/2026", "PayPal", "Storno di blocco conto generico", "Completata", "10,00", "0,00", "10,00", "18,87"),
+  rigaPP("10/02/2026", "Fornitore Esempio Srl", "Pagamento preautorizzato utenza", "Completata", "-30,00", "0,00", "-30,00", "-11,13", "Ordine 123"),
+].join("\n") + "\n";

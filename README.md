@@ -8,6 +8,11 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.1 – PayPal: il report giusto**
+- Provato con file veri di PayPal. Le righe «Bonifico bancario sul conto PayPal» (soldi presi dalla banca) sono «In sospeso» per qualche giorno: ora si contano lo stesso, come passaggi di soldi. Prima PayPal in Divisio andava sotto zero.
+- Le «Tariffa partner» (commissioni su una riga a parte) sono commissioni di PayPal.
+- Se il file di PayPal non torna con il proprio saldo (report «Pagamenti completati»), Divisio lo dice e chiede il report «Incide sul saldo». Istruzioni e Guida aggiornate.
+
 **0.19.0 – PayPal nella pagina Banca**
 - Quando PayPal non ha credito prende i soldi dalla banca o dalla carta: ogni spesa ora si conta una volta sola, con la sua voce.
 - Estratto conto della banca: le righe «PayPal» diventano passaggi di soldi verso PayPal (se PayPal è tra le casse); altrimenti sono spese della banca con la voce da scegliere ogni volta (non ricordata per nome).
