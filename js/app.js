@@ -58,7 +58,15 @@ function disegnaIntestazione() {
   $("#menu").innerHTML = Object.entries(PAGINE).map(([k, p]) =>
     `<button data-pagina="${k}" ${k === ctx.pagina ? 'class="on" aria-current="page"' : ""}>${p.nome}</button>`).join("")
     + `<span class="posto-annulla" id="posto-annulla">${bottoneAnnulla()}</span>`;
+  disegnaStatoCondivisione();
+}
+
+/** Scritta in testata e, se la condivisione non funziona, avviso ben visibile sotto il menu. */
+function disegnaStatoCondivisione() {
   $("#stato-condivisione").innerHTML = condivisione.indicatore();
+  const b = $("#banner-condivisione"), testo = condivisione.problemaCondivisione();
+  if (b.innerHTML !== testo) b.innerHTML = testo;
+  b.hidden = !testo;
 }
 
 /* ---------- annullare l'ultima operazione ---------- */
@@ -83,15 +91,23 @@ async function annulla() {
 
 /** Quando arrivano dati dagli altri computer: ridisegna, ma non mentre si sta scrivendo in un campo. */
 function dopoCondivisione(esito = {}) {
-  $("#stato-condivisione").innerHTML = condivisione.indicatore();
+  disegnaStatoCondivisione();
   if (!esito.arrivati) { if (ctx.pagina === "impostazioni" && !staScrivendo()) disegna(true); return; }
-  if (ctx.pagina === "registra" || staScrivendo()) { toast("Sono arrivati aggiornamenti dagli altri computer"); return; }
+  if (ctx.pagina === "registra" || staScrivendo()) {
+    // non si ridisegna mentre si scrive: lo si fa appena si lascia il campo (vedi collega)
+    daAggiornare = true;
+    toast("Sono arrivati aggiornamenti dagli altri computer");
+    return;
+  }
+  daAggiornare = false;
   disegna(true);
   toast("Aggiornato con i dati degli altri computer ✓");
 }
+let daAggiornare = false;   // sono arrivati dati mentre si scriveva: la pagina va ridisegnata appena possibile
 const staScrivendo = () => { const a = document.activeElement; return a && $("#principale").contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
 
 function disegna(mantieni = false) {
+  daAggiornare = false;
   const main = $("#principale");
   // ricorda quali sezioni erano aperte e dove si era arrivati
   const aperte = mantieni ? new Set([...main.querySelectorAll("details[data-chiave][open]")].map((d) => d.dataset.chiave)) : new Set();
@@ -120,12 +136,18 @@ function collega() {
   main.addEventListener("input", gestisci("input", "data-input"));
   main.addEventListener("change", gestisci("cambia", "data-cambia"));
 
-  $("#stato-condivisione").addEventListener("click", async (ev) => {
+  const clicCondivisione = async (ev) => {
     const b = ev.target.closest("[data-condivisione]");
     if (!b) return;
     if (b.dataset.condivisione === "riattiva") { await condivisione.riattiva(); disegna(true); }
     else ctx.vai("impostazioni");
-  });
+  };
+  $("#stato-condivisione").addEventListener("click", clicCondivisione);
+  $("#banner-condivisione").addEventListener("click", clicCondivisione);
+  // Arrivati dati mentre si scriveva in un campo: quando si esce dal campo (e non si è già in un altro) la pagina si aggiorna.
+  document.addEventListener("focusout", () => setTimeout(() => {
+    if (daAggiornare && ctx.pagina !== "registra" && !staScrivendo()) { daAggiornare = false; disegna(true); toast("Aggiornato con i dati degli altri computer ✓"); }
+  }, 300));
   $("#menu").addEventListener("click", (ev) => {
     if (ev.target.closest("[data-annulla]")) { annulla().catch((e) => { console.error(e); toast("Non è stato possibile annullare: " + e.message); }); return; }
     const b = ev.target.closest("[data-pagina]");

@@ -27,7 +27,7 @@ async function avvia() {
   S.togliAscolto = arch.ascolta(() => S.motore?.programma());   // dopo ogni modifica locale
   S.stato = "attiva";
   S.alCambio?.({});
-  await S.motore.avvia(30000);
+  await S.motore.avvia(15000);
 }
 
 /** All'avvio di Divisio: riprende la condivisione se era già stata attivata su questo computer. */
@@ -37,16 +37,44 @@ export async function inizializza(ctx, alCambio) {
   if (!supportata()) { S.stato = "non-supportata"; return; }
   S.handle = await ctx.arch.locale.leggi("cartella");
   if (!S.handle) { S.stato = "spenta"; return; }
+  // Appena si torna a Divisio (scheda di nuovo visibile, finestra attiva, internet tornato) si controlla subito:
+  // un browser lascia "dormire" le schede in secondo piano e i controlli periodici lì si fermano o rallentano.
+  const controllaSubito = () => { if (S.stato === "attiva" && !document.hidden) S.motore.sincronizza(); };
+  document.addEventListener("visibilitychange", controllaSubito);
+  window.addEventListener("focus", controllaSubito);
+  window.addEventListener("online", controllaSubito);
+  window.addEventListener("pageshow", controllaSubito);
   const permesso = await S.handle.queryPermission({ mode: "readwrite" });
   if (permesso === "granted") await avvia();
-  else S.stato = "da-riattivare";   // il browser vuole un clic dell'utente per ridare il permesso
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.stato === "attiva") S.motore.sincronizza(); });
+  else {
+    S.stato = "da-riattivare";   // il browser vuole un clic dell'utente per ridare il permesso
+    // Senza permesso non si sincronizza niente, e la scritta in alto è facile da non vedere:
+    // al primo clic o tasto in qualunque punto di Divisio si chiede il permesso (una volta sola).
+    const alPrimoGesto = () => {
+      document.removeEventListener("pointerdown", alPrimoGesto, true);
+      document.removeEventListener("keydown", alPrimoGesto, true);
+      if (S.stato === "da-riattivare") riattiva().then(() => S.alCambio?.({})).catch(() => {});
+    };
+    document.addEventListener("pointerdown", alPrimoGesto, true);
+    document.addEventListener("keydown", alPrimoGesto, true);
+  }
 }
 
 export async function riattiva() {
-  if (!S.handle) return;
-  if ((await S.handle.requestPermission({ mode: "readwrite" })) === "granted") { await avvia(); toast("Condivisione riattivata ✓"); }
-  else toast("Senza il permesso Divisio non può usare la cartella condivisa.");
+  if (!S.handle || S.chiedendo) return;
+  S.chiedendo = true;
+  try {
+    if ((await S.handle.requestPermission({ mode: "readwrite" })) === "granted") { await avvia(); toast("Condivisione riattivata ✓"); }
+    else toast("Senza il permesso Divisio non può usare la cartella condivisa.");
+  } finally { S.chiedendo = false; }
+}
+
+/** C'è qualcosa che impedisce di condividere i dati adesso? Testo per il banner in alto, o "" se va tutto bene. */
+export function problemaCondivisione() {
+  if (S.stato === "da-riattivare") return `La condivisione con gli altri computer è <b>in pausa</b>: i dati non si aggiornano. <button type="button" class="btn" data-condivisione="riattiva">Riattiva ora</button> (poi confermi il permesso del browser: scelga «Consenti a ogni visita» se c'è).`;
+  const st = S.motore?.stato;
+  if (S.stato === "attiva" && st?.problema) return `La cartella condivisa non risponde: <b>i dati non si aggiornano</b> (${esc(st.problema)}). Controlli che Google Drive per desktop sia acceso e connesso.`;
+  return "";
 }
 
 /** Piccola scritta nella testata. */
@@ -55,6 +83,7 @@ export function indicatore() {
   if (S.stato !== "attiva") return "";
   const st = S.motore?.stato;
   if (st?.problema) return `<button class="nuvola avviso-nuvola" data-condivisione="vai">☁ Condivisione: problema</button>`;
+  if (st?.avvisi?.length) return `<button class="nuvola avviso-nuvola" data-condivisione="vai" title="${esc(st.avvisi[0])}">☁ Condiviso · attenzione</button>`;
   const ora = st?.ultimaVolta ? new Date(st.ultimaVolta).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "…";
   return `<button class="nuvola" data-condivisione="vai" title="Dati condivisi con gli altri computer">☁ Condiviso · ${ora}</button>`;
 }
@@ -94,7 +123,8 @@ export function vistaCard() {
         `<li>${esc(a.autore)} <span class="hint">– ultimo salvataggio ${a.salvatoIl ? new Date(a.salvatoIl).toLocaleString("it-IT") : "—"}</span></li>`).join("")}</ul>`
       : `<p class="hint">Per ora nessun altro computer usa questa cartella.</p>`}
     ${st.avvisi.map((a) => `<div class="avviso">${esc(a)}</div>`).join("")}
-    <p class="hint">Divisio controlla gli aggiornamenti ogni 30 secondi e dopo ogni registrazione. Se due persone correggono lo stesso movimento, vale l'ultima correzione.</p>
+    ${st.ultimaScrittura ? `<p class="hint">Questo computer ha messo i suoi dati nella cartella alle ${new Date(st.ultimaScrittura).toLocaleTimeString("it-IT")}. Poi tocca a Google Drive portarli agli altri computer: può volerci da qualche secondo a un paio di minuti.</p>` : ""}
+    <p class="hint">Divisio controlla gli aggiornamenti ogni 15 secondi, appena si torna a questa finestra e dopo ogni registrazione. Se due persone correggono lo stesso movimento, vale l'ultima correzione.</p>
     <div class="riga-bottoni"><button class="btn sec" data-azione="aggiornaOra">Aggiorna adesso</button>
       <button class="btn sec" data-azione="scollega">Scollega questo computer</button></div></div>`;
 }
@@ -113,7 +143,7 @@ export const azioni = {
   },
   async riattivaCondivisione(el, ev, ctx) { await riattiva(); ctx.aggiorna(); },
   async aggiornaOra(el, ev, ctx) {
-    const esito = await S.motore?.sincronizza();
+    const esito = await S.motore?.sincronizza({ forza: true });
     toast(esito?.errore ? "La cartella non risponde" : esito?.arrivati ? `Arrivati ${esito.arrivati} aggiornamenti ✓` : "Tutto già aggiornato ✓");
     ctx.aggiorna();
   },

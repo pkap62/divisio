@@ -120,7 +120,7 @@ Calcolato da tutti i movimenti dell'anno, voce = primi due livelli del codice.
   (tutti collegati all'account Google della parrocchia). Divisio la apre con la File System Access API (Chrome/Edge).
 - Ogni computer scrive solo `divisio-<computer>.json` (contenuto = tutti i dati che conosce, formato copia di sicurezza)
   e legge quelli degli altri; unione per record, vince la modifica più recente; eliminazioni come segnaposto.
-- Sincronizza all'avvio, ogni 30 secondi, 2 secondi dopo ogni modifica e quando si torna sulla finestra.
+- Sincronizza all'avvio, ogni 15 secondi (senza rileggere i file che non sono cambiati), 2 secondi dopo ogni modifica e quando si torna sulla finestra.
 - File rovinati o non validi vengono ignorati con un avviso; nessun dato non in quadratura entra nell'archivio.
 - Limite noto: se due persone correggono lo stesso movimento quasi insieme, resta l'ultima correzione (l'altra si perde).
 

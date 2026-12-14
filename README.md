@@ -8,6 +8,13 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.4 – Condivisione tra parroco e collaboratori: più rapida e senza «buchi»**
+- Il controllo degli altri computer ora è ogni 15 secondi (prima 30) e parte subito quando si torna alla finestra di Divisio, quando torna internet o la scheda «si risveglia». I file che non sono cambiati non si rileggono: il controllo è leggero.
+- Se Google Drive non risponde (file in scaricamento, cartella appesa) un controllo non resta più bloccato per sempre: dopo un minuto viene abbandonato e il successivo parte. Un file letto a metà si riprova dopo pochi secondi.
+- Se la condivisione è in pausa (il browser chiede di nuovo il permesso dopo la riapertura) o la cartella non risponde, compare un avviso giallo ben visibile sotto il menu, non solo la piccola scritta in alto. Il primo clic in Divisio fa comparire la richiesta del permesso.
+- Se i dati degli altri arrivano mentre si sta scrivendo in un campo, la pagina si aggiorna appena si esce dal campo (prima restava com'era finché non si cambiava pagina). Lo stesso se il salvataggio nella cartella fallisce dopo che i dati erano già arrivati.
+- Modifiche a raffica non rimandano più all'infinito il salvataggio nella cartella. In Impostazioni si vede a che ora questo computer ha scritto i suoi dati; la scritta in alto avvisa anche se un file degli altri è stato ignorato.
+
 **0.19.3 – PayPal riconosciuto anche con un formato ricordato vecchio**
 - Se Divisio aveva ricordato le colonne del file di PayPal da una versione che non conosceva PayPal, lo leggeva come un estratto conto qualsiasi (senza commissioni, con i blocchi temporanei). Ora il file di PayPal si riconosce sempre.
 
