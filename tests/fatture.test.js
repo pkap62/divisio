@@ -269,3 +269,16 @@ test("fatture PDF: numero e data della fattura, non della proforma o del R.E.A."
   contiene(f.impronte, "web:esempio-spurghi.it");
   contiene(f.impronte, "email:info@esempio-spurghi.it");
 });
+
+test("fatture XML: nota di credito con gli importi negativi: IVA e rate diventano positive", () => {
+  const xml = NOTA_CREDITO.replace(">24.40<", ">-24.40<").replace("<ImponibileImporto>20.00", "<ImponibileImporto>-20.00").replace("<Imposta>4.40", "<Imposta>-4.40")
+    .replace("</DatiBeniServizi>", "</DatiBeniServizi><DatiPagamento><DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento><DataScadenzaPagamento>2026-12-10</DataScadenzaPagamento><ImportoPagamento>-24.40</ImportoPagamento></DettaglioPagamento></DatiPagamento>");
+  const f = leggiFatturaPA(xml).fatture[0];
+  uguale([f.notaCredito, f.totale, f.imponibile, f.iva, f.rate[0].importo], [true, 2440, 2000, 440, 2440]);
+  uguale(f.avvisi.filter((a) => a.startsWith("Da pagare")), []);
+});
+
+test("fatture PDF: una data impossibile (31/02) non si propone", () => {
+  const f = leggiFatturaDaTesto("Ditta Esempio Srl\nFattura n. 12 del 31/02/2026\nTotale documento 100,00");
+  uguale(f.data || "", "");
+});

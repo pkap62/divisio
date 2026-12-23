@@ -169,7 +169,7 @@ export function scadenze(fatture, oggi) {
     }
   }
   const chiave = (x) => (x.rata.stato === PAGATA ? "2" + (x.rata.pagataIl || "") : x.rata.scadenza ? "1" + x.rata.scadenza : "0");
-  return out.sort((a, b) => chiave(a).localeCompare(chiave(b)) || a.fattura.fornitore.localeCompare(b.fattura.fornitore));
+  return out.sort((a, b) => chiave(a).localeCompare(chiave(b)) || String(a.fattura.fornitore ?? "").localeCompare(String(b.fattura.fornitore ?? "")));
 }
 
 export function riepilogo(elenco) {

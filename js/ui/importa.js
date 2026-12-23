@@ -232,7 +232,7 @@ export const azioni = {
     if (!confirm(`Togliere da Divisio i ${caricati.length} movimenti caricati da UNIO?\n\nIn UNIO non cambia nulla. I movimenti inseriti a mano in Divisio restano.`)) return;
     const autore = locale.leggi("autore", "") || "Utente";
     let t = null;
-    await ctx.arch.unisci({ conti: [], impostazioni: [], movimenti: caricati.map((m) => ({ ...m, eliminato: true, modificatoIl: (t = nuovoIstante(t ?? m.modificatoIl)), autore })) },
+    await ctx.arch.unisci({ conti: [], impostazioni: [], movimenti: caricati.map((m) => ({ ...m, eliminato: true, modificatoIl: (t = nuovoIstante([t, m.modificatoIl].filter(Boolean).sort().at(-1))), autore })) },
       { etichetta: `Tolti ${n_(caricati.length, "movimento caricato", "movimenti caricati")} da UNIO` });
     toast("Movimenti di UNIO tolti");
     ctx.aggiorna();

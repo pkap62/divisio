@@ -312,3 +312,37 @@ test("PayPal: lo stesso passaggio di soldi non si registra due volte (prima la b
   uguale([poi[0].stato, poi[1].stato], ["gia-registrato", "pronto"]);
   registrati.forEach((m) => uguale(verificaMovimento(m, { conti: contiPP }), []));
 });
+
+test("banca: un pagamento uguale a quello di pochi giorni prima, già caricato dalla stessa banca, resta da registrare", () => {
+  const riga = (data) => ({ data, valuta: data, importo: -5000, descrizione: "Pagamento POS Ferramenta Esempio", causale: "", categoria: "", saldo: null, testo: "", n: 2 });
+  const imp = { id: "imp1", file: "gennaio.csv", il: "2026-02-01T10:00:00.000Z" };
+  const [prima] = preparaRighe([riga("2026-01-29")], base);
+  const caricato = movimentoProposta({ ...prima, voce: "U05-01-01" }, BANCA, imp);
+  const [nuova] = preparaRighe([riga("2026-02-03")], { ...base, movimenti: [caricato] });
+  vero(!["gia-importato", "gia-registrato", "forse-doppione"].includes(nuova.stato), nuova.stato);
+  // stesso giorno ma descrizione scritta in un altro modo (file di un altro formato): è lo stesso movimento
+  const [altra] = preparaRighe([{ ...riga("2026-01-29"), descrizione: "POS FERRAMENTA" }], { ...base, movimenti: [caricato] });
+  uguale(altra.stato, "gia-registrato");
+});
+
+test("banca: una fattura senza scadenza e senza data non impedisce di trovare quella giusta", () => {
+  const f = (id, x) => ({ id, fornitore: "Ditta Esempio Srl", numero: "", rate: [{ n: 1, importo: 5000, stato: "da-pagare", scadenza: x }] });
+  const r = trovaFattura({ importo: -5000, data: "2026-03-10", descrizione: "bonifico a ditta esempio" }, [f("senza", ""), f("giusta", "2026-03-10")]);
+  uguale(r.fattura.id, "giusta");
+});
+
+test("estratto conto: una virgoletta spaiata non fa sparire le righe che seguono", () => {
+  const l = leggi(["Data;Descrizione;Importo", "01/03/2026;Bar 12\" pollici;-10,00", "02/03/2026;Offerta;20,00", "03/03/2026;Offerta;30,00"].join("\n"));
+  uguale(l.righe.map((r) => r.importo), [-1000, 2000, 3000]);
+});
+
+test("PayPal: file dalla riga più recente alla più vecchia, con le commissioni: il saldo torna", () => {
+  const [titoli, ...righe] = PAYPAL_SALDO.trim().split("\n");
+  const l = leggi([titoli, ...righe.reverse()].join("\n") + "\n");
+  uguale(l.paypalIncompleto, null);
+});
+
+test("estratto conto .xlsx: una riga vuota non assorbe quella che segue", () => {
+  const xml = '<sheetData><row r="1"/><row r="2"><c r="A2"><v>5</v></c></row></sheetData>';
+  uguale(righeDaFoglio(xml), [[], [5]]);
+});

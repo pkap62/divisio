@@ -74,3 +74,9 @@ test("ripristino: vince sui dati della cartella condivisa (movimenti azzerati do
   vero(dopo.every((m) => m.modificatoIl > "2026-11-22T18:26:00.000Z"), "date più recenti di tutte, anche se l'orologio è indietro");
   uguale(verificaDati(ripristinati), []);
 });
+
+test("ripristino: le impostazioni che mancano nella copia restano come sono", () => {
+  const r = datiPerRipristino({ conti: [], movimenti: [], fatture: [], impostazioni: [{ chiave: "a", valore: 1 }] },
+    { conti: [], movimenti: [], fatture: [], impostazioni: [{ chiave: "a", valore: 9 }, { chiave: "b", valore: 2, modificatoIl: "2026-01-01T00:00:00.000Z" }] });
+  uguale(r.impostazioni.map((i) => [i.chiave, i.valore]), [["a", 1], ["b", 2]]);
+});

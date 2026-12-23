@@ -25,6 +25,12 @@ export function apri(nome = NOME) {
 
 export const leggiTutto = (db, tabella) => promessa(db.transaction(tabella).objectStore(tabella).getAll());
 
+/** Legge più cassetti nello stesso istante (nessuna scrittura può capitare in mezzo). */
+export function leggiInsieme(db, tabelle) {
+  const tx = db.transaction(tabelle);
+  return Promise.all(tabelle.map((t) => promessa(tx.objectStore(t).getAll())));
+}
+
 export async function scrivi(db, tabella, valore) {
   const tx = db.transaction(tabella, "readwrite");
   const chiave = promessa(tx.objectStore(tabella).put(valore));

@@ -90,18 +90,30 @@ function campiCSV(riga, sep) {
   return out;
 }
 
-/** Righe del file: un "a capo" dentro le virgolette non chiude la riga. */
+/**
+ * Righe del file: un "a capo" dentro le virgolette non chiude la riga. Come in campiCSV, le virgolette contano solo se aprono
+ * un campo; se alla fine ne resta una aperta (virgoletta spaiata) ogni "a capo" chiude la riga, così non si perde niente.
+ */
 function righeTesto(testo) {
   const righe = [];
-  let cur = "", virg = false;
+  let cur = "", virg = false, inizioCampo = true;
   for (let i = 0; i < testo.length; i++) {
     const c = testo[i];
-    if (c === '"') virg = !virg;
-    if (!virg && (c === "\n" || c === "\r")) {
+    if (virg) {
+      if (c === '"' && testo[i + 1] === '"') { cur += '""'; i++; continue; }
+      if (c === '"') virg = false;
+      cur += c;
+      continue;
+    }
+    if (c === '"' && inizioCampo) virg = true;
+    if (/[;,|\t\r\n]/.test(c)) inizioCampo = true;
+    else if (c !== " ") inizioCampo = false;
+    if ( (c === "\n" || c === "\r")) {
       if (c === "\r" && testo[i + 1] === "\n") i++;
       righe.push(cur); cur = "";
     } else cur += c;
   }
+  if (virg) return testo.replace(/[\r\n]+$/, "").split(/\r\n|\r|\n/);
   if (cur !== "") righe.push(cur);
   return righe;
 }
@@ -334,15 +346,16 @@ export function reportPayPalDaEvitare(tabella) {
 function payPalIncompleto(righe) {
   const prova = (el) => {
     const i = el.findIndex((r) => r.saldo !== null);
-    const ultima = el.findLast((r) => r.saldo !== null);
-    if (i < 0 || ultima === el[i]) return null;
+    const f = el.findLastIndex((r) => r.saldo !== null);
+    if (i < 0 || f === i) return null;
+    const ultima = el[f];
     let saldo = el[i].saldo;
-    for (const r of el.slice(i + 1)) saldo += r.importo;
+    for (const r of el.slice(i + 1, f + 1)) saldo += r.importo;
     return saldo === ultima.saldo ? null : { calcolato: saldo, scritto: ultima.saldo };
   };
   const avanti = prova(righe);
-  // alcuni file hanno prima le righe più recenti
-  return avanti && prova([...righe].reverse()) ? avanti : null;
+  // alcuni file hanno prima le righe più recenti (la commissione, che ha lo stesso n, resta dopo il suo pagamento)
+  return avanti && prova([...righe].sort((a, b) => b.n - a.n)) ? avanti : null;
 }
 
 /* ---------- lettura completa ---------- */

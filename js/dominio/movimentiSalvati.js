@@ -151,11 +151,10 @@ function daCSV(testo, { conti }) {
 
 /* ---------- confronto con quello che c'è già ---------- */
 const firmaRiga = (r) => `${r.conto}|${r.dare}|${r.avere}`;
-const firma = (m) => `${m.data}|${norm(m.descr)}|${m.righe.map(firmaRiga).sort().join(",")}`;
 // una riga «di voce» con la sua cassa, per riconoscere un movimento del CSV anche se in Divisio era diviso in due (o il contrario)
 const righeVoce = (m) => {
   const a = analizza(m);
-  if (a.tipo !== "entrata" && a.tipo !== "uscita") return [`${m.data}|${norm(m.descr)}|${a.tipo}|${m.righe.map(firmaRiga).sort().join(",")}`];
+  if ((a.tipo !== "entrata" && a.tipo !== "uscita") || !a.voci.length) return [`${m.data}|${norm(m.descr)}|${a.tipo}|${m.righe.map(firmaRiga).sort().join(",")}`];
   const cassa = a.casse.map((r) => r.conto).join("+");
   return a.voci.map((r) => `${m.data}|${norm(m.descr)}|${cassa}|${firmaRiga(r)}`);
 };
@@ -163,22 +162,26 @@ const righeVoce = (m) => {
 /**
  * Divide i movimenti letti in: nuovi, già in Divisio (si saltano) e forse già in Divisio (Map id → spiegazione, da spuntare).
  * esistenti: tutti i movimenti di Divisio (anche eliminati: un movimento eliminato si può riprendere).
+ * Ogni movimento di Divisio vale una volta sola: se nel file ce ne sono due uguali e in Divisio uno, il secondo è nuovo.
  */
 export function confrontaSalvati(movimenti, esistenti) {
   const qui = vivi(esistenti);
   const perId = new Map(qui.map((m) => [m.id, m]));
-  const firme = new Set(qui.map(firma));
   const righe = new Map();
   for (const m of qui) for (const k of righeVoce(m)) righe.set(k, (righe.get(k) ?? 0) + 1);
   const nuovi = [], gia = [], forse = new Map(), usati = new Set();
+  /** Toglie le righe dal conto di quelle ancora libere, se ci sono tutte. */
+  const prendi = (chiavi) => {
+    const servono = new Map();
+    for (const k of chiavi) servono.set(k, (servono.get(k) ?? 0) + 1);
+    for (const [k, n] of servono) if ((righe.get(k) ?? 0) < n) return false;
+    for (const [k, n] of servono) righe.set(k, righe.get(k) - n);
+    return true;
+  };
+  // prima quelli con lo stesso identificativo, così le loro righe non coprono altri movimenti uguali
+  for (const m of movimenti) if (perId.has(m.id)) prendi(righeVoce(perId.get(m.id)));
   for (const m of movimenti) {
-    if (perId.has(m.id) || firme.has(firma(m))) { gia.push(m); continue; }
-    const mie = righeVoce(m);
-    const prova = new Map(righe);
-    if (mie.every((k) => { const n = prova.get(k) ?? 0; prova.set(k, n - 1); return n > 0; })) {
-      for (const [k, n] of prova) righe.set(k, n);
-      gia.push(m); continue;
-    }
+    if (perId.has(m.id) || prendi(righeVoce(m))) { gia.push(m); continue; }
     const s = m.tipo === "apertura" ? null : trovaMovimentoSimile({ data: m.data, importo: importoConSegno(m), descrizioni: [m.descr] }, qui, { esclusi: usati });
     if (s) { usati.add(s.movimento.id); forse.set(m.id, s.testo); }
     nuovi.push(m);

@@ -45,6 +45,8 @@ export function vista({ arch, anno }) {
   const r = riepilogoAnno(tutti, anno);
   const tot = totaliPerConto(dellAnno);
   const casse = casseInOrdine(arch.contiAttivi());
+  // una banca non più in uso ma con dei soldi conta ancora nel totale
+  const conSaldo = casseInOrdine([...arch.conti.values()].filter((c) => c.attivo !== false || saldo(c.codice, tot) !== 0));
   const ultimi = dellAnno.filter((m) => m.tipo !== "apertura").sort(perData).reverse().slice(0, 6);
   const apertura = arch.movimento(`apertura-${anno}`);
   const ultimaCopia = locale.leggi("ultimaCopia", null);
@@ -74,8 +76,8 @@ export function vista({ arch, anno }) {
   <h2>Anno ${anno}</h2>
   <p class="lead">La situazione della parrocchia in questo momento.</p>
   <div class="griglia g4">
-    ${casse.map((c) => `<div class="card saldo"><div class="etichetta">${esc(c.nome)}</div><div class="valore ${saldo(c.codice, tot) < 0 ? "neg" : ""}">${eur(saldo(c.codice, tot))}</div></div>`).join("")}
-    <div class="card saldo totale"><div class="etichetta">Totale disponibile</div><div class="valore">${eur(casse.reduce((s, c) => s + saldo(c.codice, tot), 0))}</div></div>
+    ${conSaldo.map((c) => `<div class="card saldo"><div class="etichetta">${esc(c.nome)}${c.attivo === false ? " (non in uso)" : ""}</div><div class="valore ${saldo(c.codice, tot) < 0 ? "neg" : ""}">${eur(saldo(c.codice, tot))}</div></div>`).join("")}
+    <div class="card saldo totale"><div class="etichetta">Totale disponibile</div><div class="valore">${eur(conSaldo.reduce((s, c) => s + saldo(c.codice, tot), 0))}</div></div>
   </div>
   <p class="hint">Quanti soldi ci sono oggi in contanti, in banca e su PayPal secondo Divisio: il saldo di inizio anno, più le entrate,
     meno le uscite, tenendo conto dei soldi spostati da un posto all'altro. Se un saldo non torna, controlli che siano stati inseriti

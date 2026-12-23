@@ -161,3 +161,8 @@ test("UNIO: dalla prima nota si tengono la causale e il commento di riga (dati i
   const [m] = aMovimenti(l.registrazioni, l.anno);
   uguale([m.causale, m.descr, m.tipo], ["Offerte per Sacramenti", "Offerte funerali novembre", "entrata"], "più righe sulla stessa cassa: entrata, non partita doppia");
 });
+
+test("UNIO: i conti di chiusura (CH…) non diventano sottoconti di Divisio", () => {
+  const l = leggiEstrattoConto(FILE);
+  uguale([...l.nomi.keys()].filter((c) => c.startsWith("CH")), []);
+});

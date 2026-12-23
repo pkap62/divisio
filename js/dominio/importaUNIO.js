@@ -65,7 +65,8 @@ export function leggiEstrattoConto(testo) {
     const esercizio = Number(v("Esercizio")) || Number(data.slice(0, 4));
     anno = Math.max(anno ?? esercizio, esercizio);
     icsc = v("Icsc");
-    if (v("Descrizione")) nomi.set(conto, v("Descrizione"));
+    // i conti di chiusura di UNIO (CH…) o sconosciuti non sono sottoconti di Divisio
+    if (v("Descrizione") && codiceValido(conto)) nomi.set(conto, v("Descrizione"));
     const chiave = `${esercizio}|${numero}`;
     const g = gruppi.get(chiave) ?? { numero, anno: esercizio, data, descr: v("Commento") || v("Commento riga"), causale: v("Causale"), righe: [], scarta: null };
     if (!g.descr) g.descr = v("Commento riga");

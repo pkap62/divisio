@@ -218,7 +218,7 @@ export function leggiFatturaPA(xml) {
     const righe = figli(figlio(corpo, "DatiBeniServizi"), "DettaglioLinee").map((l) => testo(l, "Descrizione")).filter(Boolean);
     const riepiloghi = figli(figlio(corpo, "DatiBeniServizi"), "DatiRiepilogo");
     let imponibile = riepiloghi.reduce((s, r) => s + cent0(testo(r, "ImponibileImporto")), 0);
-    const iva = riepiloghi.reduce((s, r) => s + cent0(testo(r, "Imposta")), 0);
+    let iva = riepiloghi.reduce((s, r) => s + cent0(testo(r, "Imposta")), 0);
     const arrotondamento = riepiloghi.reduce((s, r) => s + cent0(testo(r, "Arrotondamento")), 0);
     if (!riepiloghi.length) imponibile = figli(figlio(corpo, "DatiBeniServizi"), "DettaglioLinee").reduce((s, l) => s + cent0(testo(l, "PrezzoTotale")), 0);
 
@@ -240,6 +240,8 @@ export function leggiFatturaPA(xml) {
     const notaCredito = tipoDoc === "TD04" || totale < 0;
     totale = Math.abs(totale);
     imponibile = Math.abs(imponibile);
+    // alcune note di credito hanno gli importi con il segno meno: in Divisio sono tutti positivi
+    if (notaCredito) { iva = Math.abs(iva); for (const r of rate) r.importo = Math.abs(r.importo); }
 
     const ritenuta = figli(doc, "DatiRitenuta").reduce((s, r) => s + cent0(testo(r, "ImportoRitenuta")), 0);
     if (ritenuta) avvisi.push(`C'è una ritenuta d'acconto di ${(ritenuta / 100).toFixed(2).replace(".", ",")} €: si paga a parte con l'F24 e va registrata a mano quando la si versa.`);

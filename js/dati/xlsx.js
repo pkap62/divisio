@@ -61,10 +61,10 @@ function dataExcel(x) {
 /** Righe del foglio come tabella: le date diventano "AAAA-MM-GG", i numeri restano numeri, il resto testo. */
 export function righeDaFoglio(xml, testi = [], date = []) {
   const righe = [];
-  for (const m of String(xml).matchAll(/<(?:\w+:)?row\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?row>/g)) {
+  for (const m of String(xml).matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
     const numero = Number(/\br="(\d+)"/.exec(m[1])?.[1] ?? righe.length + 1);
     const riga = [];
-    for (const c of m[2].matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+    for (const c of (m[2] ?? "").matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
       const attr = c[1], corpo = c[2] ?? "";
       const rif = /\br="([A-Z]+)\d*"/.exec(attr)?.[1];
       const i = rif ? colonna(rif) : riga.length;

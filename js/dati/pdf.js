@@ -9,6 +9,7 @@ async function caricaLettore() {
       pdfjs.GlobalWorkerOptions.workerSrc = new URL("../lib/pdfjs/pdf.worker.min.js", import.meta.url).href;
       return pdfjs;
     });
+    lettore.catch(() => { lettore = null; });   // non caricato (es. internet mancava): la prossima volta si riprova
   }
   return lettore;
 }

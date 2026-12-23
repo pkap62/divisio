@@ -5,7 +5,7 @@
 import { tabellaDaTesto, testoDelFile, leggiEstratto, impronta, CAMPI, saldoFinale, reportPayPalDaEvitare } from "../dominio/estrattoConto.js";
 import { preparaRighe, completa, aggiornaStato, movimentoProposta, datiBanca, modalitaDaTesto, ricorda, importazioni, maiuscole, CASSA_CONTANTI, eConPayPal } from "../dominio/banca.js";
 import { segnaPagata, tornaDaPagare } from "../dominio/scadenzario.js";
-import { scelteGestione, chiaveScelta, leggiChiave, nomeScelta } from "../dominio/gestioni.js";
+import { scelteGestione, chiaveScelta, leggiChiave, nomeScelta, contoDi } from "../dominio/gestioni.js";
 import { chiaveFornitore } from "../dominio/fatture.js";
 import { ricordoAggiornato } from "../dominio/servizi.js";
 import { verificaMovimento } from "../dominio/scritture.js";
@@ -87,7 +87,11 @@ function prepara(ctx) {
   imp.righe = preparaRighe(imp.lettura.righe, {
     cassa: imp.cassa, movimenti: arch.movimenti(), fatture: arch.fatture(), memorie, fornitori: [...fornitori.values()],
     contiAttivi: new Set(arch.contiAttivi().map((c) => c.codice)), casse: casse(arch).map((c) => c.codice), paypal: contoPayPal(arch),
-  }).map((p) => ({ ...p, quotaTeatro: gs.length ? p.quotaTeatro : 0 }));
+  }).map((p) => {
+    // «di chi è» sempre completo: quello che si vede nel menu è anche quello che si registra
+    const quotaTeatro = gs.length ? p.quotaTeatro : 0;
+    return { ...p, quotaTeatro, gestione: contoDi({ ...p, quotaTeatro }, gs) };
+  });
 }
 
 /* ---------- viste ---------- */
@@ -355,7 +359,7 @@ function propaga(p) {
     if (x === p || !x.includi || x.chiave !== p.chiave || x.firma !== p.firma || Math.sign(x.importo) !== Math.sign(p.importo)) continue;
     if (spesaViaPayPal(p) || (x.viaPayPal && p.tipo !== "spostamento")) continue;   // ogni pagamento PayPal è una spesa diversa
     if (!["nessuno", "copiato"].includes(x.livello) || x.stato === "fattura") continue;
-    Object.assign(x, { tipo: p.tipo, voce: p.voce, altra: p.altra, quotaTeatro: p.quotaTeatro, livello: "copiato",
+    Object.assign(x, { tipo: p.tipo, voce: p.voce, altra: p.altra, quotaTeatro: p.quotaTeatro, gestione: p.gestione, livello: "copiato",
       motivo: `Come per l'altro movimento ${p.controparte?.nome ? "di " + maiuscole(p.controparte.nome) : "uguale"} del ${dataIt(p.data)}.` });
     Object.assign(x, aggiornaStato(x));
     cambiati.push(x.id);
@@ -460,7 +464,11 @@ export const azioni = {
         m = esito.movimento ? { ...esito.movimento, banca: datiBanca(p, imp.cassa, importazione) } : null;
         if (imp.ricorda) fornitori.set(chiaveFornitore(f), ricordoAggiornato(fornitori.get(chiaveFornitore(f)) ?? arch.impostazione(chiaveFornitore(f)), f,
           { voce: p.voce || undefined, ...(gs.length ? scelta : {}) }));
-      } else m = movimentoProposta(gs.length ? p : { ...p, quotaTeatro: 0 }, imp.cassa, importazione);
+      } else {
+        m = movimentoProposta(gs.length ? p : { ...p, quotaTeatro: 0 }, imp.cassa, importazione);
+        // riga già caricata una volta, ma spuntata perché è un movimento diverso: si aggiunge, senza sostituire l'altro
+        if (arch.movimento(m.id)) m.id = nuovoId();
+      }
       if (m) {
         const err = verificaMovimento(m, { conti: arch.conti });
         if (err.length) { toast(`Movimento del ${dataIt(p.data)} (${p.descr}): ${err[0]}`); return; }

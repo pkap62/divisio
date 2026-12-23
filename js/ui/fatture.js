@@ -399,6 +399,13 @@ function candidatoPagamento(ctx) {
   return { f, pagamento: { data: pag.data, modalita: pag.modalita, cassa: pag.cassa, voce: pag.voce, quotaTeatro: quota, contoTeatro: quota ? pag.gestione || gs[0].conto : undefined } };
 }
 
+/** C'è tutto quello che serve per confermare il pagamento aperto. */
+function pagamentoPronto(ctx) {
+  const { f, pagamento } = candidatoPagamento(ctx);
+  const rata = f?.rate.find((r) => r.n === pag.n);
+  return Boolean(rata && pag.data && pag.quotaScelta && pag.cassa && (pag.voce || !(dividi(rata.importo, pagamento.quotaTeatro).parrocchia > 0)));
+}
+
 function vistaPagamento(ctx) {
   const { f, pagamento } = candidatoPagamento(ctx);
   if (!f) { pag = null; return ""; }
@@ -413,7 +420,7 @@ function vistaPagamento(ctx) {
     const err = verificaMovimento(m, { conti: ctx.arch.conti });
     anteprima = `<p class="hint">Ecco cosa verrà registrato in contabilità:</p>${tabellaRighe(m.righe, ctx.arch)}${err.length ? `<div class="errore">${esc(err[0])}</div>` : ""}`;
   }
-  const pronto = pag.data && pag.quotaScelta && pag.cassa && (!serveVoce || pag.voce);
+  const pronto = pagamentoPronto(ctx);
   const nomeG = nomeScelta(100, pagamento.contoTeatro, gs).replace(/^della /, "");
   const tipiVoce = ["U", "PG", "A", "P"];
   const escludiVoce = (c) => isCassaBanca(c) || tipoDi(c) === "PAT" || tipoDi(c) === "E";
@@ -425,7 +432,7 @@ function vistaPagamento(ctx) {
       Se vuole registrarla in contabilità, controlli i dati qui sotto e confermi; altrimenti prema «Non registrare».${pag.dalPDF.rimaste ? ` Dopo, Divisio proporrà ${pag.dalPDF.rimaste === 1 ? "l'altra fattura segnata" : `le altre ${pag.dalPDF.rimaste} fatture segnate`} PAGATA
       (<a href="#" data-azione="saltaCoda">non ora</a>).` : ""}</div>` : ""}
     <div class="griglia g2">
-      <div><label class="campo" for="p-data">${nc ? "Data del rimborso" : "Data del pagamento"}</label><input id="p-data" type="date" value="${esc(pag.data)}" data-cambia="pagData"></div>
+      <div><label class="campo" for="p-data">${nc ? "Data del rimborso" : "Data del pagamento"}</label><input id="p-data" type="date" value="${esc(pag.data)}" data-input="pagData"></div>
       <div><label class="campo" for="p-mod">Come è stata pagata</label><select id="p-mod" data-cambia="pagModalita">${opzioniModalita(pag.modalita)}</select></div>
     </div>
     ${gs.length ? `<label class="campo">Di chi è questa fattura?</label>
@@ -516,6 +523,12 @@ export const input = {
     if (el.dataset.tipo === "euro") { const c = parseEuro(el.value); v.dati[k] = Number.isNaN(c) ? NaN : c; if (k === "totale" && v.dati.rate.length === 1) v.dati.rate[0].importo = (Number.isNaN(c) ? 0 : c) - (v.dati.ritenuta || 0); }
     else v.dati[k] = el.value.trim();
   },
+  // senza ridisegnare: mentre si scrive la data si perderebbe il campo
+  pagData(el, ev, ctx) {
+    pag.data = Number(el.value.slice(0, 4)) >= 1900 ? el.value : "";
+    const b = $('#pagamento [data-azione="confermaPagamento"]');
+    if (b) b.disabled = !pagamentoPronto(ctx);
+  },
   scadenzaVoce(el) { voce(el).dati.rate[Number(el.dataset.i)].scadenza = el.value; },
   pagCerca(el, ev, ctx) { pag.cerca = el.value; const s = $("#p-voce"); if (s) s.innerHTML = opzioniConti(ctx.arch.contiAttivi(), { tipi: ["U", "PG", "A", "P"], escludi: (c) => isCassaBanca(c) || tipoDi(c) === "PAT" || tipoDi(c) === "E", cerca: pag.cerca, selezionato: pag.voce }); },
 };
@@ -538,7 +551,6 @@ export const cambia = {
     toast("Data salvata ✓");
     ctx.aggiorna();
   },
-  pagData(el, ev, ctx) { pag.data = el.value; ctx.aggiorna(); },
   pagModalita(el, ev, ctx) { pag.modalita = el.value; if (modalitaInContanti(el.value) && ctx.arch.conti.has("A02-01-01")) pag.cassa = "A02-01-01"; ctx.aggiorna(); },
   pagVoce(el, ev, ctx) { pag.voce = el.value; ctx.aggiorna(); },
   pagRicorda(el) { pag.ricorda = el.checked; },

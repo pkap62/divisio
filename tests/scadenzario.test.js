@@ -213,3 +213,9 @@ test("scadenzario 0.15: colori del pulsante (rosso oltre la settimana, arancione
   uguale(colore(con("")), "blu", "senza data");
   uguale(colore(scadenze([segnaSaldata(f, 1, { data: "2026-11-20" })], "2026-11-27")[0]), "saldata");
 });
+
+test("voce proposta: «architetto» non è un lavoro al tetto", () => {
+  const f = { fornitore: "Rossi", descrizione: "Parcella architetto", righe: [], rate: [] };
+  uguale(proponiVoce({ ...f, descrizione: "Parcella dell'architetto" }, { contiAttivi: attivi }).voce, "U03-01-01");
+  uguale(proponiVoce({ ...f, descrizione: "Riparazione tetto" }, { contiAttivi: attivi }).voce, "U05-01-01");
+});

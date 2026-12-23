@@ -2,7 +2,7 @@
 // Contiene SOLO i file del programma, mai i dati della parrocchia.
 // A ogni nuova versione cambiare VERSIONE (così i computer scaricano i file aggiornati).
 
-const VERSIONE = "divisio-0.19.4";
+const VERSIONE = "divisio-0.19.5";
 const FILE = [
   "./", "index.html", "guida.html", "manifest.webmanifest", "css/divisio.css",
   "icone/icona-32.png", "icone/icona-180.png", "icone/icona-192.png", "icone/icona-512.png",
@@ -16,7 +16,8 @@ const FILE = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSIONE).then((c) => c.addAll(FILE)).then(() => self.skipWaiting()));
+  // "reload": i file si chiedono al sito, non alla memoria del browser, che potrebbe avere ancora quelli della versione prima
+  e.waitUntil(caches.open(VERSIONE).then((c) => c.addAll(FILE.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

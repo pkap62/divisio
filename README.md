@@ -8,6 +8,14 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.5 – Controllo generale del codice: correzioni e velocità**
+- Banca: due movimenti uguali a pochi giorni di distanza, dalla stessa banca, non si scambiano più per uno solo; una riga già caricata e spuntata di nuovo si aggiunge senza sostituire l'altra; la scelta copiata sui movimenti uguali vale anche con più gestioni a parte; file CSV con virgolette spaiate e controllo del saldo di PayPal più sicuri.
+- Scadenzario: note di credito con importi negativi, fatture senza fornitore, date impossibili nei PDF; le date scritte con la tastiera si salvano solo quando si esce dal campo.
+- Inizio: il «Totale disponibile» conta anche le banche «non in uso» con un saldo. Movimenti: il filtro della banca si azzera se nell'anno scelto quella banca non c'è.
+- Ripristino di una copia: le impostazioni che mancano nella copia restano.
+- Due finestre di Divisio aperte sullo stesso computer si aggiornano a vicenda; gli aggiornamenti automatici non cancellano ciò che si sta scrivendo.
+- Condivisione: se non c'è niente di nuovo, il confronto con i dati degli altri computer è molto più veloce.
+
 **0.19.4 – Condivisione tra parroco e collaboratori: più rapida e senza «buchi»**
 - Il controllo degli altri computer ora è ogni 15 secondi (prima 30) e parte subito quando si torna alla finestra di Divisio, quando torna internet o la scheda «si risveglia». I file che non sono cambiati non si rileggono: il controllo è leggero.
 - Se Google Drive non risponde (file in scaricamento, cartella appesa) un controllo non resta più bloccato per sempre: dopo un minuto viene abbandonato e il successivo parte. Un file letto a metà si riprova dopo pochi secondi.

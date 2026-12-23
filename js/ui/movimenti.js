@@ -47,6 +47,8 @@ export function vista(ctx) {
   const usate = new Set(movimentiAnno(ctx.arch.movimenti(), ctx.anno).flatMap((m) => m.righe.map((r) => r.conto)));
   const casse = casseInOrdine([...ctx.arch.conti.values()].filter((c) => c.attivo !== false || usate.has(c.codice)))
     .map((c) => ({ ...c, nome: c.attivo === false ? `${c.nome} (${c.codice}, non in uso)` : c.nome }));
+  // la cassa scelta prima non è più nell'elenco (es. banca non in uso, cambiando anno): si torna a «Tutte»
+  if (filtro.cassa && !casse.some((c) => c.codice === filtro.cassa)) filtro.cassa = "";
   const opz = (valori, scelto) => valori.map(([v, n]) => `<option value="${v}" ${v === scelto ? "selected" : ""}>${esc(n)}</option>`).join("");
   return `
   <div class="riga"><h2 class="spazio">Movimenti ${ctx.anno}</h2>

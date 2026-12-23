@@ -198,7 +198,8 @@ export function trovaFattura(riga, fatture, giaUsate = new Set()) {
       const nome = somiglianza(f.fornitore, riga.descrizione);
       const numero = numeroNelTesto(f.numero, riga.descrizione);
       if (nome < 0.5 && !numero) continue;
-      const punti = nome + (numero ? 1 : 0) - Math.abs(Date.parse(r.scadenza || f.data) - Date.parse(riga.data)) / 864e5 / 3650;
+      const quando = r.scadenza || f.data;   // senza nessuna data conta come lontana un anno
+      const punti = nome + (numero ? 1 : 0) - (quando ? giorni(quando, riga.data) : 365) / 3650;
       if (!migliore || punti > migliore.punti) migliore = { fattura: f, rata: r, punti, motivo: numero && nome >= 0.5 ? "stesso fornitore, numero e importo" : numero ? "stesso numero di fattura e importo" : "stesso fornitore e importo" };
     }
   }
@@ -216,10 +217,14 @@ export function trovaFornitore(nome, fornitori) {
 
 const nettoSu = (m, conto) => m.righe.reduce((s, r) => s + (r.conto === conto ? r.dare - r.avere : 0), 0);
 const giorni = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+/** Il movimento è stato registrato da un estratto conto di questa stessa cassa o banca? */
+const dallaStessaBanca = (m, cassa) => Boolean(m.banca?.riga) && m.banca.cassa === cassa;
 
 /**
  * Movimento di Divisio che sembra lo stesso movimento della banca: stessa banca, stesso importo, date entro 7 giorni.
  * giaUsati: id dei movimenti già abbinati ad altre righe (ognuno vale una volta sola).
+ * Un movimento già arrivato da un estratto conto della stessa banca ha la data esatta della banca: vale solo se la data è la stessa,
+ * altrimenti due pagamenti uguali a pochi giorni di distanza sembrerebbero uno solo.
  */
 export function trovaGiaRegistrato(riga, cassa, movimenti, giaUsati = new Set()) {
   let migliore = null;
@@ -227,7 +232,7 @@ export function trovaGiaRegistrato(riga, cassa, movimenti, giaUsati = new Set())
     if (m.eliminato || giaUsati.has(m.id) || m.tipo === "apertura") continue;
     if (nettoSu(m, cassa) !== riga.importo) continue;
     const g = Math.min(giorni(m.data, riga.data), riga.valuta ? giorni(m.data, riga.valuta) : 99);
-    if (g > 7) continue;
+    if (g > (dallaStessaBanca(m, cassa) ? 0 : 7)) continue;
     if (!migliore || g < migliore.g) migliore = { movimento: m, g };
   }
   return migliore?.movimento ?? null;
@@ -298,6 +303,7 @@ export function preparaRighe(righe, dati) {
   const impronte = impronteRighe(righe);
   const importati = new Map(movimenti.filter((m) => !m.eliminato && m.banca?.riga).map((m) => [`${m.banca.cassa}|${m.banca.riga}`, m]));
   const usatiMov = new Set(), usateRate = new Set();
+  const daAltreParti = movimenti.filter((m) => !dallaStessaBanca(m, cassa));   // per i possibili doppioni (passo 1c)
   const altre = casse.filter((c) => c !== cassa);
   // banche da cui PayPal può prendere i soldi: tutte tranne i contanti e PayPal stesso
   const bancheFonte = altre.filter((c) => c !== CASSA_CONTANTI && c !== paypal);
@@ -331,7 +337,7 @@ export function preparaRighe(righe, dati) {
     // 1c. forse già registrato in un'altra cassa o banca: stesso importo e stessa data, o stessa descrizione a pochi giorni
     //     (non per i passaggi di soldi con PayPal: la spesa vera con lo stesso importo è nell'altra cassa, ed è giusto così)
     const passaggioConPayPal = (p.viaPayPal && paypal) || passaggioPayPal(p);
-    const simile = passaggioConPayPal ? null : trovaMovimentoSimile({ data: p.data, importo: p.importo, descrizioni: [p.descrizione, p.descr] }, movimenti, { esclusi: usatiMov });
+    const simile = passaggioConPayPal ? null : trovaMovimentoSimile({ data: p.data, importo: p.importo, descrizioni: [p.descrizione, p.descr] }, daAltreParti, { esclusi: usatiMov });
     if (simile) {
       usatiMov.add(simile.movimento.id);
       const m = simile.movimento;

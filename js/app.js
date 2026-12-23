@@ -92,22 +92,42 @@ async function annulla() {
 /** Quando arrivano dati dagli altri computer: ridisegna, ma non mentre si sta scrivendo in un campo. */
 function dopoCondivisione(esito = {}) {
   disegnaStatoCondivisione();
-  if (!esito.arrivati) { if (ctx.pagina === "impostazioni" && !staScrivendo()) disegna(true); return; }
-  if (ctx.pagina === "registra" || staScrivendo()) {
-    // non si ridisegna mentre si scrive: lo si fa appena si lascia il campo (vedi collega)
-    daAggiornare = true;
-    toast("Sono arrivati aggiornamenti dagli altri computer");
+  if (!esito.arrivati) {   // cambia solo il riquadro della condivisione: il resto della pagina non si tocca
+    const card = $("#card-condivisione");
+    if (card) card.outerHTML = condivisione.vistaCard();
     return;
   }
-  daAggiornare = false;
-  disegna(true);
-  toast("Aggiornato con i dati degli altri computer ✓");
+  mostraDatiArrivati("degli altri computer");
 }
-let daAggiornare = false;   // sono arrivati dati mentre si scriveva: la pagina va ridisegnata appena possibile
+
+/** I dati sono cambiati senza che l'utente abbia fatto niente qui (altri computer, o un'altra finestra di Divisio). */
+function mostraDatiArrivati(diChi) {
+  if (ctx.pagina === "registra" || staScrivendo()) {
+    // non si ridisegna mentre si scrive: lo si fa appena si lascia il campo (vedi collega)
+    daAggiornare = diChi;
+    toast(`Sono arrivati aggiornamenti ${diChi.replace(/^de/, "da")}`);
+    return;
+  }
+  ridisegnaDaSolo(diChi);
+}
+
+/** Ridisegno non chiesto dall'utente: quello che ha scritto nei campi e non ha ancora salvato resta. */
+function ridisegnaDaSolo(diChi) {
+  const main = $("#principale"), scritti = [];
+  for (const el of main.querySelectorAll("input[id], select[id], textarea[id]")) {
+    if (el.dataset.input || el.dataset.cambia || el.type === "file") continue;   // questi li ricorda già la pagina
+    if (/^(checkbox|radio)$/.test(el.type)) { if (el.checked !== el.defaultChecked) scritti.push([el.id, "checked", el.checked]); }
+    else if (el.tagName === "SELECT" ? el.selectedIndex !== Math.max(0, [...el.options].findIndex((o) => o.defaultSelected)) : el.value !== el.defaultValue) scritti.push([el.id, "value", el.value]);
+  }
+  disegna(true);
+  for (const [id, cosa, valore] of scritti) { const el = document.getElementById(id); if (el && main.contains(el)) el[cosa] = valore; }
+  toast(`Aggiornato con i dati ${diChi} ✓`);
+}
+let daAggiornare = "";   // sono arrivati dati mentre si scriveva: la pagina va ridisegnata appena possibile
 const staScrivendo = () => { const a = document.activeElement; return a && $("#principale").contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
 
 function disegna(mantieni = false) {
-  daAggiornare = false;
+  daAggiornare = "";
   const main = $("#principale");
   // ricorda quali sezioni erano aperte e dove si era arrivati
   const aperte = mantieni ? new Set([...main.querySelectorAll("details[data-chiave][open]")].map((d) => d.dataset.chiave)) : new Set();
@@ -121,6 +141,19 @@ function disegna(mantieni = false) {
   m.dopo?.(ctx);
 }
 
+/* ---------- campi data ----------
+ * Mentre si scrive una data con la tastiera il browser la considera «cambiata» a ogni tasto (3/12/0002, 3/12/0020…).
+ * Se la si sta scrivendo, la si passa alla pagina solo quando si esce dal campo; scelta dal calendario, subito. */
+let dataInCorso = null;   // { el, esegui } campo data in cui si sta scrivendo
+const dataIncompleta = (v) => v !== "" && Number(v.slice(0, 4)) < 1900;
+function chiudiData() {
+  const d = dataInCorso;
+  dataInCorso = null;
+  if (!d?.esegui) return;
+  if (dataIncompleta(d.el.value)) { d.el.value = d.el.defaultValue; toast("La data non era completa: è rimasta quella di prima"); return; }
+  setTimeout(d.esegui, 250);   // dopo il clic che ha fatto uscire dal campo, che altrimenti andrebbe perso
+}
+
 /* ---------- smistamento degli eventi verso la pagina attiva ---------- */
 function collega() {
   const main = $("#principale");
@@ -130,8 +163,24 @@ function collega() {
     const fn = PAGINE[ctx.pagina].modulo[tipo]?.[el.getAttribute(attributo)];
     if (!fn) return;
     if (tipo === "azioni") ev.preventDefault();
-    Promise.resolve(fn(el, ev, ctx)).catch((e) => { console.error(e); toast("Si è verificato un errore: " + e.message); });
+    const esegui = () => {
+      let esito;
+      try { esito = Promise.resolve(fn(el, ev, ctx)); } catch (e) { esito = Promise.reject(e); }
+      esito.catch((e) => {
+        console.error(e);
+        toast("Si è verificato un errore: " + e.message);
+        if (tipo === "azioni" && el.disabled) el.disabled = false;   // si può riprovare
+      });
+    };
+    if (tipo === "cambia" && dataInCorso?.el === el) dataInCorso.esegui = esegui;
+    else esegui();
   };
+  main.addEventListener("keydown", (ev) => {
+    if (ev.target.type !== "date") return;
+    if (ev.key === "Enter") chiudiData();
+    else if (/^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key) && dataInCorso?.el !== ev.target) dataInCorso = { el: ev.target, esegui: null };
+  });
+  main.addEventListener("focusout", (ev) => { if (dataInCorso?.el === ev.target) chiudiData(); });
   main.addEventListener("click", gestisci("azioni", "data-azione"));
   main.addEventListener("input", gestisci("input", "data-input"));
   main.addEventListener("change", gestisci("cambia", "data-cambia"));
@@ -146,7 +195,7 @@ function collega() {
   $("#banner-condivisione").addEventListener("click", clicCondivisione);
   // Arrivati dati mentre si scriveva in un campo: quando si esce dal campo (e non si è già in un altro) la pagina si aggiorna.
   document.addEventListener("focusout", () => setTimeout(() => {
-    if (daAggiornare && ctx.pagina !== "registra" && !staScrivendo()) { daAggiornare = false; disegna(true); toast("Aggiornato con i dati degli altri computer ✓"); }
+    if (daAggiornare && ctx.pagina !== "registra" && !staScrivendo()) ridisegnaDaSolo(daAggiornare);
   }, 300));
   $("#menu").addEventListener("click", (ev) => {
     if (ev.target.closest("[data-annulla]")) { annulla().catch((e) => { console.error(e); toast("Non è stato possibile annullare: " + e.message); }); return; }
@@ -200,6 +249,7 @@ async function avvia() {
   await sistemaBanche(ctx.arch).catch((e) => console.error("Sistemazione delle banche non riuscita", e));
   collega();
   ctx.arch.ascolta(aggiornaAnnulla);
+  ctx.arch.ascoltaAltreFinestre(() => mostraDatiArrivati("dell'altra finestra"));
   ctx.vai("inizio");
   condivisione.inizializza(ctx, dopoCondivisione).catch((e) => { console.error(e); toast("Condivisione non disponibile: " + e.message); });
   // chiede al browser di non cancellare mai i dati da solo

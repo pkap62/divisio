@@ -21,7 +21,7 @@ export const REGOLE = [
   ["U09-01-04", "rifiuti (TARI)", /\btari\b|tassa\s*rifiuti|igiene\s*ambientale|alia\s*servizi|smaltimento\s*rifiuti/],
   ["U08-02-05", "spurgo e fosse biologiche", /spurgo|fosse?\s*biologic/],
   ["U05-03-01", "manutenzione impianti", /caldaia|ascensor|estintor|termoidraul|impianto\s*(elettrico|termico|antincendio|di\s*riscaldamento)|elettricista|idraulic|condizionator/],
-  ["U05-01-01", "manutenzione dell'edificio", /muratur|tinteggiat|imbiancat|copertura|tetto|campanile|infiss|grondai|ristrutturazion/],
+  ["U05-01-01", "manutenzione dell'edificio", /muratur|tinteggiat|imbiancat|copertura|\btett[oi]\b|campanile|infiss|grondai|ristrutturazion/],
   ["U01-02-01", "vino, ostie, libri liturgici", /\bostie\b|particole|vino\s*(da\s*)?messa|libri\s*liturgic|messale|lezionario/],
   ["U01-02-03", "cera e candele", /\bcera\b|candel|lumini/],
   ["U01-02-02", "fiori", /\bfior[ei]\b|fioreria|fiorista|addobbi\s*floreali/],

@@ -54,8 +54,9 @@ export function datiPerRipristino(copia, attuali = {}, { autore = "Utente", ades
   for (const [tab, chiave] of Object.entries(CHIAVI)) {
     const dallaCopia = (copia[tab] ?? []).map((r) => ({ ...r, ...marca() }));
     const nellaCopia = new Set(dallaCopia.map((r) => r[chiave]));
-    const daTogliere = tab === "impostazioni" ? []
-      : (attuali[tab] ?? []).filter((r) => !nellaCopia.has(r[chiave]) && !r.eliminato).map((r) => ({ ...r, eliminato: true, ...marca() }));
+    const altri = (attuali[tab] ?? []).filter((r) => !nellaCopia.has(r[chiave]));
+    if (tab === "impostazioni") { out[tab] = [...dallaCopia, ...altri]; continue; }
+    const daTogliere = altri.filter((r) => !r.eliminato).map((r) => ({ ...r, eliminato: true, ...marca() }));
     out[tab] = [...dallaCopia, ...daTogliere];
   }
   return out;

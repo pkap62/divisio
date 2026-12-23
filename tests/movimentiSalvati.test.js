@@ -70,3 +70,13 @@ test("salvati: i movimenti che ci sono già si saltano, quelli forse uguali si m
   const r = confrontaSalvati([movimenti[1]], [simile]);
   uguale([r.nuovi.length, r.forse.has("b")], [1, true]);
 });
+
+test("salvati: due movimenti identici nel file e uno solo in Divisio: il secondo è nuovo", () => {
+  const due = [{ ...movimenti[1], id: "n1" }, { ...movimenti[1], id: "n2" }];
+  const r = confrontaSalvati(due, [movimenti[1]]);
+  uguale([r.gia.length, r.nuovi.length], [1, 1]);
+  // riconosciuti prima per identificativo: l'altro, uguale, resta nuovo
+  const s = confrontaSalvati([{ ...movimenti[1], id: "n1" }, movimenti[1]], [movimenti[1]]);
+  uguale([s.gia.map((m) => m.id), s.nuovi.map((m) => m.id)], [["b"], ["n1"]]);
+  uguale(confrontaSalvati(due, [movimenti[1], { ...movimenti[1], id: "b2" }]).gia.length, 2);
+});

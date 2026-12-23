@@ -16,7 +16,7 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
   let chi = autore || "Utente";
 
   async function ricarica() {
-    const [conti, movimenti, impostazioni, fatture] = await Promise.all(db.TABELLE.map((t) => db.leggiTutto(conn, t)));
+    const [conti, movimenti, impostazioni, fatture] = await db.leggiInsieme(conn, db.TABELLE);
     stato.conti = new Map(conti.map((c) => [c.codice, c]));
     stato.movimenti = new Map(movimenti.map((m) => [m.id, m]));
     stato.impostazioni = new Map(impostazioni.map((i) => [i.chiave, i]));
@@ -26,7 +26,21 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
   // Sottoconti da mostrare (senza quelli tolti): ricalcolati solo quando cambia qualcosa.
   let visibili = null;
   const conti = () => (visibili ??= contiVisibili(stato.conti, stato.movimenti.values()));
-  const avvisa = () => { visibili = null; ascoltatori.forEach((f) => f()); };
+  const avvisa = () => { visibili = null; ascoltatori.forEach((f) => f()); canale?.postMessage("cambiato"); };
+
+  // Divisio aperto in due finestre (o schede) di questo computer: i dati sono gli stessi, ma ognuna li tiene in memoria.
+  // Dopo ogni modifica l'altra finestra li rilegge, altrimenti mostrerebbe (e salverebbe) dati vecchi.
+  const canale = typeof BroadcastChannel === "function" ? new BroadcastChannel(`divisio-dati${nomeDb ? "-" + nomeDb : ""}`) : null;
+  const ascoltatoriFinestre = new Set();
+  let rilettura = null, ancoraRilettura = false;
+  async function rileggi() {
+    ancoraRilettura = true;
+    rilettura ??= (async () => {
+      while (ancoraRilettura) { ancoraRilettura = false; await ricarica(); }   // più modifiche ravvicinate: una sola rilettura
+    })().finally(() => { rilettura = null; });
+    return rilettura;
+  }
+  if (canale) canale.onmessage = () => rileggi().then(() => ascoltatoriFinestre.forEach((f) => f())).catch((e) => console.error("Rilettura dei dati non riuscita", e));
 
   await ricarica();
   if (stato.conti.size === 0) {
@@ -69,12 +83,17 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
   const annullabili = [];
   let gruppo = null;   // operazione in corso fatta di più scritture (vedi insieme)
   const chiaveDi = (tab, r) => r[CHIAVI[tab]];
-  function ricordaCambi(etichetta, tab, scritti, prima) {
-    const cambi = scritti.map((r) => ({ tab, chiave: chiaveDi(tab, r), prima: prima.get(chiaveDi(tab, r)), dopo: r }));
-    if (!cambi.length) return;
-    if (gruppo) { gruppo.cambi.push(...cambi); return; }
+  /** Aggiunge un'operazione a quelle che si possono annullare (se ha cambiato qualcosa). */
+  function ricordaOperazione({ etichetta, cambi }) {
+    if (!cambi.length) return false;
     annullabili.push({ etichetta, quando: new Date().toISOString(), cambi });
     if (annullabili.length > MAX_ANNULLA) annullabili.shift();
+    return true;
+  }
+  function ricordaCambi(etichetta, tab, scritti, prima) {
+    const cambi = scritti.map((r) => ({ tab, chiave: chiaveDi(tab, r), prima: prima.get(chiaveDi(tab, r)), dopo: r }));
+    if (gruppo) for (const c of cambi) gruppo.cambi.push(c);
+    else ricordaOperazione({ etichetta, cambi });
   }
   /** Copia dei record attuali (prima della modifica) per le chiavi indicate. */
   const fotografia = (tab, chiavi) => new Map(chiavi.map((k) => [k, stato[tab].get(k)]));
@@ -84,6 +103,8 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
     impostaAutore(nome) { chi = nome || "Utente"; },
     get autore() { return chi; },
     ascolta(f) { ascoltatori.add(f); return () => ascoltatori.delete(f); },
+    /** f viene chiamata quando i dati sono stati cambiati in un'altra finestra di Divisio su questo computer (e già riletti qui). */
+    ascoltaAltreFinestre(f) { ascoltatoriFinestre.add(f); return () => ascoltatoriFinestre.delete(f); },
 
     /** Map codice → sottoconto (anche quelli non più in uso; non quelli tolti). */
     get conti() { return conti(); },
@@ -180,9 +201,9 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
       }
       for (const { chiave, valore } of impostazioni) scr.impostazioni.push({ chiave, valore, ...marcaInOrdine(stato.impostazioni.get(chiave)) });
       await db.scriviInsieme(conn, scr);
-      if (!gruppo) gruppo = { etichetta: etichetta || descriviInsieme(scr, stato), cambi: [], proprio: true };
+      const proprio = gruppo ? null : (gruppo = { etichetta: etichetta || descriviInsieme(scr, stato), cambi: [] });
       for (const tab of ["conti", "fatture", "movimenti", "impostazioni"]) ricordaCambi("", tab, scr[tab], fotografia(tab, scr[tab].map((r) => chiaveDi(tab, r))));
-      if (gruppo.proprio) { delete gruppo.proprio; const g = gruppo; gruppo = null; if (g.cambi.length) { annullabili.push({ ...g, quando: new Date().toISOString() }); if (annullabili.length > MAX_ANNULLA) annullabili.shift(); } }
+      if (proprio) { gruppo = null; ricordaOperazione(proprio); }
       for (const r of scr.movimenti) stato.movimenti.set(r.id, r);
       for (const r of scr.fatture) stato.fatture.set(r.id, r);
       for (const r of scr.impostazioni) stato.impostazioni.set(r.chiave, r);
@@ -207,16 +228,22 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
      */
     async unisci(dati, { etichetta = "" } = {}) {
       let cambiati = 0;
-      const prima = etichetta && !gruppo ? (gruppo = { etichetta, cambi: [], proprio: true }) : null;
-      for (const [tab, chiave] of Object.entries(CHIAVI)) {
-        const foto = etichetta ? fotografia(tab, (dati?.[tab] ?? []).map((r) => r[chiave])) : null;
-        const scritti = await db.unisciRecord(conn, tab, dati?.[tab] ?? [], piuRecente);
-        if (foto) ricordaCambi("", tab, scritti, foto);
-        for (const r of scritti) stato[tab].set(r[chiave], r);
-        cambiati += scritti.length;
+      const proprio = etichetta && !gruppo ? (gruppo = { etichetta, cambi: [] }) : null;
+      try {
+        for (const [tab, chiave] of Object.entries(CHIAVI)) {
+          // quasi sempre i record che arrivano sono già qui: quelli non più recenti si saltano senza toccare il database
+          const nuovi = (dati?.[tab] ?? []).filter((r) => { const qui = stato[tab].get(r[chiave]); return !qui || piuRecente(qui, r) === r; });
+          if (!nuovi.length) continue;
+          const foto = etichetta ? fotografia(tab, nuovi.map((r) => r[chiave])) : null;
+          const scritti = await db.unisciRecord(conn, tab, nuovi, piuRecente);
+          if (foto) ricordaCambi("", tab, scritti, foto);
+          for (const r of scritti) stato[tab].set(r[chiave], r);
+          cambiati += scritti.length;
+        }
+      } finally {   // anche se una scrittura non riesce: si annulla quello che è stato scritto e «↶ Annulla» continua a funzionare
+        if (proprio) { gruppo = null; ricordaOperazione(proprio); }
+        if (cambiati) avvisa();
       }
-      if (prima) { gruppo = null; if (prima.cambi.length) { delete prima.proprio; annullabili.push({ ...prima, quando: new Date().toISOString() }); if (annullabili.length > MAX_ANNULLA) annullabili.shift(); } }
-      if (cambiati) avvisa();
       return cambiati;
     },
 
@@ -229,7 +256,7 @@ export async function apriArchivio({ autore, nomeDb } = {}) {
       try { return await fn(); }
       finally {
         gruppo = null;
-        if (g.cambi.length) { annullabili.push({ ...g, quando: new Date().toISOString() }); if (annullabili.length > MAX_ANNULLA) annullabili.shift(); avvisa(); }
+        if (ricordaOperazione(g)) avvisa();
       }
     },
 

@@ -26,6 +26,7 @@ function dataISO(m) {
   else if (m[4]) { a = +m[4]; me = +m[5]; g = +m[6]; }
   else { g = +m[7]; me = MESI[m[8].toLowerCase()]; a = +m[9]; }
   if (!(g >= 1 && g <= 31 && me >= 1 && me <= 12 && a >= 1990 && a <= 2100)) return "";
+  if (g > new Date(Date.UTC(a, me, 0)).getUTCDate()) return "";   // es. 31/02
   return `${a}-${due(me)}-${due(g)}`;
 }
 const date = (s) => [...String(s).matchAll(RE_DATA)].map(dataISO).filter(Boolean);

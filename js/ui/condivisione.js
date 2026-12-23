@@ -35,8 +35,6 @@ export async function inizializza(ctx, alCambio) {
   S.ctx = ctx;
   S.alCambio = alCambio;
   if (!supportata()) { S.stato = "non-supportata"; return; }
-  S.handle = await ctx.arch.locale.leggi("cartella");
-  if (!S.handle) { S.stato = "spenta"; return; }
   // Appena si torna a Divisio (scheda di nuovo visibile, finestra attiva, internet tornato) si controlla subito:
   // un browser lascia "dormire" le schede in secondo piano e i controlli periodici lì si fermano o rallentano.
   const controllaSubito = () => { if (S.stato === "attiva" && !document.hidden) S.motore.sincronizza(); };
@@ -44,10 +42,13 @@ export async function inizializza(ctx, alCambio) {
   window.addEventListener("focus", controllaSubito);
   window.addEventListener("online", controllaSubito);
   window.addEventListener("pageshow", controllaSubito);
+  S.handle = await ctx.arch.locale.leggi("cartella");
+  if (!S.handle) { S.stato = "spenta"; return; }
   const permesso = await S.handle.queryPermission({ mode: "readwrite" });
   if (permesso === "granted") await avvia();
   else {
     S.stato = "da-riattivare";   // il browser vuole un clic dell'utente per ridare il permesso
+    S.alCambio?.({});            // mostra subito l'avviso «in pausa»
     // Senza permesso non si sincronizza niente, e la scritta in alto è facile da non vedere:
     // al primo clic o tasto in qualunque punto di Divisio si chiede il permesso (una volta sola).
     const alPrimoGesto = () => {
@@ -91,10 +92,10 @@ export function indicatore() {
 export function vistaCard() {
   const titolo = `<h3>Lavorare insieme (Google Drive della parrocchia)</h3>`;
   if (S.stato === "non-supportata") {
-    return `<div class="card">${titolo}<div class="avviso">Per lavorare insieme agli altri computer apra Divisio con <b>Google Chrome</b> o <b>Microsoft Edge</b>.</div></div>`;
+    return `<div class="card" id="card-condivisione">${titolo}<div class="avviso">Per lavorare insieme agli altri computer apra Divisio con <b>Google Chrome</b> o <b>Microsoft Edge</b>.</div></div>`;
   }
   if (S.stato === "spenta") {
-    return `<div class="card">${titolo}
+    return `<div class="card" id="card-condivisione">${titolo}
       <p>Lei e i collaboratori potete registrare anche nello stesso momento: ogni computer scrive il proprio file nella cartella condivisa e legge quelli degli altri.</p>
       <ol class="passi">
         <li>Nel Google Drive della parrocchia crei una cartella chiamata <b>Divisio</b> (basta farlo una volta) e la condivida con ogni collaboratore.</li>
@@ -110,13 +111,13 @@ export function vistaCard() {
       <div class="riga-bottoni"><button class="btn" data-azione="scegliCartella">Scegli la cartella condivisa</button></div></div>`;
   }
   if (S.stato === "da-riattivare") {
-    return `<div class="card">${titolo}<div class="avviso">La condivisione con la cartella «${esc(S.handle?.name)}» è in pausa:
+    return `<div class="card" id="card-condivisione">${titolo}<div class="avviso">La condivisione con la cartella «${esc(S.handle?.name)}» è in pausa:
       il browser chiede di confermare il permesso.</div>
       <div class="riga-bottoni"><button class="btn" data-azione="riattivaCondivisione">Riattiva</button>
       <button class="btn sec" data-azione="scollega">Scollega questo computer</button></div></div>`;
   }
   const st = S.motore.stato;
-  return `<div class="card">${titolo}
+  return `<div class="card" id="card-condivisione">${titolo}
     <div class="ok">✓ Collegato alla cartella «${esc(S.handle.name)}»${st.ultimaVolta ? ` · ultimo aggiornamento ${new Date(st.ultimaVolta).toLocaleTimeString("it-IT")}` : ""}</div>
     ${st.problema ? `<div class="errore">La cartella non risponde: ${esc(st.problema)}. Controlli che Google Drive per desktop sia acceso.</div>` : ""}
     ${st.altri.length ? `<p class="hint">Altri computer che usano questa cartella:</p><ul>${st.altri.map((a) =>
