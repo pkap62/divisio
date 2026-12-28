@@ -8,6 +8,12 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.19.6 – Pronti per l'anno nuovo; Movimenti: mese corrente e intervallo di date**
+- Anno nuovo: da dicembre in alto si può già scegliere l'anno dopo, per inserire i saldi di apertura e le prime registrazioni.
+  La prima volta che si apre Divisio nell'anno nuovo si passa da soli all'anno nuovo (prima restava quello scelto l'ultima volta); poi si può tornare all'anno prima.
+- Movimenti, filtro «Periodo»: oltre a tutto l'anno e ai trimestri si può scegliere il **mese corrente** o un **intervallo di date** (Dal… Al…, giorni compresi).
+  Totali e «Scarica in CSV» seguono il periodo scelto. L'intervallo resta dentro l'anno scelto in alto; cambiando anno passa agli stessi giorni.
+
 **0.19.5 – Controllo generale del codice: correzioni e velocità**
 - Banca: due movimenti uguali a pochi giorni di distanza, dalla stessa banca, non si scambiano più per uno solo; una riga già caricata e spuntata di nuovo si aggiunge senza sostituire l'altra; la scelta copiata sui movimenti uguali vale anche con più gestioni a parte; file CSV con virgolette spaiate e controllo del saldo di PayPal più sicuri.
 - Scadenzario: note di credito con importi negativi, fatture senza fornitore, date impossibili nei PDF; le date scritte con la tastiera si salvano solo quando si esce dal campo.

@@ -4,31 +4,37 @@ import { movimentiAnno, saldiProgressivi } from "../dominio/saldi.js";
 import { entrateUsciteCSV } from "../dominio/csv.js";
 import { casseInOrdine } from "../dominio/piano.js";
 import { analizza } from "../dominio/scritture.js";
-import { esc, eur, dataIt, norm, rendicontoInviato, scarica, toast, locale, $ } from "./util.js";
+import { sceltePeriodo, limitiPeriodo, stessoGiorno } from "../dominio/periodi.js";
+import { esc, eur, dataIt, norm, oggiISO, rendicontoInviato, scarica, toast, locale, $ } from "./util.js";
 import { tabellaMovimenti, dettagliAperti, ordinaMovimenti, COLONNE } from "./elenco.js";
 import { tornaDaPagare } from "../dominio/scadenzario.js";
 import { salvaCopia } from "./impostazioni.js";
 import { vistaCard as cardUNIO, riquadroAperto, azioni as azioniUNIO, cambia as cambiaUNIO } from "./importa.js";
 import { vistaCard as cardSalvati, riquadroSalvatiAperto, azioni as azioniSalvati, cambia as cambiaSalvati } from "./movimentiSalvati.js";
 
-const PERIODI = { T1: ["01-01", "03-31", "1° trimestre"], T2: ["04-01", "06-30", "2° trimestre"], T3: ["07-01", "09-30", "3° trimestre"], T4: ["10-01", "12-31", "4° trimestre"] };
-const filtro = { testo: "", cassa: "", periodo: "", tipo: "" };
+/** periodo: vedi dominio/periodi.js; da e a: le date dell'intervallo, dell'anno indicato in anno. */
+const filtro = { testo: "", cassa: "", periodo: "", da: "", a: "", anno: null, tipo: "" };
+const limiti = (anno) => limitiPeriodo(filtro, anno, oggiISO());
 /** Ordine dell'elenco, scelto cliccando sui titoli delle colonne (ricordato su questo computer). */
 let ordine = locale.leggi("movimenti-ordine", { campo: "data", verso: "giu" });
 let azzera = null;   // pannello "Azzera i movimenti dell'anno" aperto: { anno, capito }
 
 function filtrati({ arch, anno }) {
   const q = norm(filtro.testo).trim();
+  const { da, a, errore } = limiti(anno);
+  if (errore) return [];
   return movimentiAnno(arch.movimenti(), anno).filter((m) => {
     if (q && !norm(`${m.descr} ${m.causale ?? ""} ${m.righe.map((r) => arch.nomeConto(r.conto) + " " + r.conto + " " + (r.nota ?? "")).join(" ")}`).includes(q)) return false;
     if (filtro.cassa && !m.righe.some((r) => r.conto === filtro.cassa)) return false;
-    if (filtro.periodo) { const [da, a] = PERIODI[filtro.periodo]; const g = m.data.slice(5); if (g < da || g > a) return false; }
+    if (m.data < da || m.data > a) return false;
     if (filtro.tipo && analizza(m).tipo !== filtro.tipo) return false;
     return true;
   });
 }
 
 function elenco(ctx) {
+  const { errore } = limiti(ctx.anno);
+  if (errore) return `<div class="avviso">${esc(errore)}</div>`;
   const lista = ordinaMovimenti(filtrati(ctx), ctx.arch, ordine);
   const nomeOrdine = COLONNE.find(([c]) => c === ordine.campo)?.[1] ?? "Data";
   const diverso = ordine.campo !== "data" || ordine.verso !== "giu";
@@ -42,7 +48,18 @@ function elenco(ctx) {
       Saldo dopo l'ultimo movimento del ${ctx.anno}: <b>${eur(finale ?? 0)}</b>. Serve per confrontarlo con i contanti contati o con l'estratto conto della banca.</p>` : ""}`;
 }
 
+/** Cambiato l'anno in alto: l'intervallo di date passa agli stessi giorni del nuovo anno; il mese corrente vale solo per l'anno in corso. */
+function adattaPeriodo(anno) {
+  if (filtro.anno !== anno) {
+    filtro.da = stessoGiorno(filtro.da, anno);
+    filtro.a = stessoGiorno(filtro.a, anno);
+    filtro.anno = anno;
+  }
+  if (!sceltePeriodo(anno, oggiISO()).some(([k]) => k === filtro.periodo)) filtro.periodo = "";
+}
+
 export function vista(ctx) {
+  adattaPeriodo(ctx.anno);
   // anche le casse e banche non più in uso, se hanno movimenti nell'anno: altrimenti quei movimenti non si potrebbero filtrare
   const usate = new Set(movimentiAnno(ctx.arch.movimenti(), ctx.anno).flatMap((m) => m.righe.map((r) => r.conto)));
   const casse = casseInOrdine([...ctx.arch.conti.values()].filter((c) => c.attivo !== false || usate.has(c.codice)))
@@ -66,9 +83,13 @@ export function vista(ctx) {
   <div class="card"><div class="griglia g4">
     <div><label class="campo" for="m-cerca">Cerca</label><input id="m-cerca" type="search" value="${esc(filtro.testo)}" placeholder="es. funerale" data-input="testo"></div>
     <div><label class="campo" for="m-cassa">Cassa / banca</label><select id="m-cassa" data-cambia="cassa">${opz([["", "Tutte"], ...casse.map((c) => [c.codice, c.nome])], filtro.cassa)}</select></div>
-    <div><label class="campo" for="m-periodo">Periodo</label><select id="m-periodo" data-cambia="periodo">${opz([["", "Tutto l'anno"], ...Object.entries(PERIODI).map(([k, p]) => [k, p[2]])], filtro.periodo)}</select></div>
+    <div><label class="campo" for="m-periodo">Periodo</label><select id="m-periodo" data-cambia="periodo">${opz(sceltePeriodo(ctx.anno, oggiISO()), filtro.periodo)}</select></div>
     <div><label class="campo" for="m-tipo">Tipo</label><select id="m-tipo" data-cambia="tipo">${opz([["", "Tutti"], ["entrata", "Entrate"], ["uscita", "Uscite"], ["spostamento", "Spostamenti"], ["senzaCassa", "Senza cassa"], ["apertura", "Saldi di apertura"]], filtro.tipo)}</select></div>
-  </div></div>
+  </div>
+  ${filtro.periodo === "date" ? `<div class="griglia g4">
+    <div><label class="campo" for="m-dal">Dal</label><input id="m-dal" type="date" value="${filtro.da}" min="${ctx.anno}-01-01" max="${ctx.anno}-12-31" data-cambia="dal"></div>
+    <div><label class="campo" for="m-al">Al (compreso)</label><input id="m-al" type="date" value="${filtro.a}" min="${ctx.anno}-01-01" max="${ctx.anno}-12-31" data-cambia="al"></div>
+  </div>` : ""}</div>
   <div class="card" id="elenco">${elenco(ctx)}</div>
   ${vistaAzzera(ctx)}`;
 }
@@ -111,12 +132,26 @@ function vistaAzzera(ctx) {
 
 const ridisegnaElenco = (ctx) => { $("#elenco").innerHTML = elenco(ctx); };
 
+function cambiaData(quale, el, ctx) {
+  filtro[quale] = el.value;
+  el.defaultValue = el.value;   // se poi si scrive una data incompleta, si torna a questa (vedi app.js)
+  ridisegnaElenco(ctx);
+}
+
 export const input = { testo(el, ev, ctx) { filtro.testo = el.value; ridisegnaElenco(ctx); } };
 export const cambia = {
   ...cambiaUNIO,
   ...cambiaSalvati,
   cassa(el, ev, ctx) { filtro.cassa = el.value; ridisegnaElenco(ctx); },
-  periodo(el, ev, ctx) { filtro.periodo = el.value; ridisegnaElenco(ctx); },
+  periodo(el, ev, ctx) {
+    // aprendo l'intervallo la prima volta, le date partono dal periodo che si stava guardando
+    if (el.value === "date" && !filtro.da && !filtro.a) { const { da, a } = limiti(ctx.anno); filtro.da = da; filtro.a = a; }
+    filtro.periodo = el.value;
+    ctx.aggiorna();   // compaiono o spariscono i campi «Dal» e «Al»
+    $("#m-periodo").focus({ preventScroll: true });
+  },
+  dal(el, ev, ctx) { cambiaData("da", el, ctx); },
+  al(el, ev, ctx) { cambiaData("a", el, ctx); },
   tipo(el, ev, ctx) { filtro.tipo = el.value; ridisegnaElenco(ctx); },
   azzeraCapito(el, ev, ctx) { azzera.capito = el.checked; ctx.aggiorna(); },
 };

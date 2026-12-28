@@ -2,12 +2,12 @@
 // Contiene SOLO i file del programma, mai i dati della parrocchia.
 // A ogni nuova versione cambiare VERSIONE (così i computer scaricano i file aggiornati).
 
-const VERSIONE = "divisio-0.19.5";
+const VERSIONE = "divisio-0.19.6";
 const FILE = [
   "./", "index.html", "guida.html", "manifest.webmanifest", "css/divisio.css",
   "icone/icona-32.png", "icone/icona-180.png", "icone/icona-192.png", "icone/icona-512.png",
   "js/app.js", "js/versione.js", "js/dati/db.js", "js/dati/archivio.js", "js/dati/condivisione.js",
-  "js/dominio/importi.js", "js/dominio/piano.js", "js/dominio/scritture.js", "js/dominio/saldi.js",
+  "js/dominio/importi.js", "js/dominio/piano.js", "js/dominio/scritture.js", "js/dominio/saldi.js", "js/dominio/periodi.js",
   "js/dominio/backup.js", "js/dominio/csv.js", "js/dominio/unione.js", "js/dominio/rendiconto.js", "js/dominio/unio.js", "js/dominio/ponte.js", "js/dominio/importaUNIO.js",
   "js/dominio/fatture.js", "js/dominio/fatturePDF.js", "js/dominio/scadenzario.js", "js/dominio/suggerimenti.js", "js/dati/pdf.js",
   "js/dominio/estrattoConto.js", "js/dominio/banca.js", "js/dati/xlsx.js", "js/dominio/causali.js", "js/dominio/servizi.js", "js/dominio/doppioni.js", "js/dominio/unisciBanche.js", "js/dominio/azzera.js", "js/dominio/movimentiSalvati.js", "js/ui/movimentiSalvati.js", "js/dominio/gestioni.js", "js/dominio/dettato.js", "js/dati/dettatura.js",

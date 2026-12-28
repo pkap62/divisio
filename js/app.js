@@ -1,7 +1,7 @@
 // Avvio di Divisio: apre l'archivio, disegna le pagine e smista i clic.
 
 import { apriArchivio } from "./dati/archivio.js";
-import { esc, locale, toast, $ } from "./ui/util.js";
+import { esc, locale, oggiISO, toast, $ } from "./ui/util.js";
 import * as inizio from "./ui/inizio.js";
 import * as registra from "./ui/registra.js";
 import * as movimenti from "./ui/movimenti.js";
@@ -13,6 +13,7 @@ import * as impostazioni from "./ui/impostazioni.js";
 import * as condivisione from "./ui/condivisione.js";
 
 import { VERSIONE } from "./versione.js";
+import { anniDaProporre, annoAllAvvio } from "./dominio/periodi.js";
 import { impostaCausaliGestioni } from "./dominio/causali.js";
 import { banchePerUnire, bancheInutili, unisciBanche } from "./dominio/unisciBanche.js";
 export { VERSIONE };
@@ -31,7 +32,7 @@ const PAGINE = {
 const ctx = {
   arch: null,
   pagina: "inizio",
-  anno: locale.leggi("anno", new Date().getFullYear()),
+  anno: annoAllAvvio(locale.leggi("anno", null), locale.leggi("anno-visto", null), new Date().getFullYear()),
   vai(pagina, opz = {}) {
     ctx.pagina = PAGINE[pagina] ? pagina : "inizio";
     PAGINE[ctx.pagina].modulo.prepara?.(ctx, opz);
@@ -43,12 +44,11 @@ const ctx = {
   aggiornaIntestazione() { disegnaIntestazione(); },
 };
 
-function anniDisponibili() {
-  const corrente = new Date().getFullYear();
-  const anni = new Set([corrente, corrente - 1, ctx.anno]);
-  for (const m of ctx.arch.movimenti()) anni.add(Number(m.data.slice(0, 4)));
-  return [...anni].sort((a, b) => b - a);
-}
+// da qui in poi vale l'anno scelto, fino al prossimo anno nuovo (vedi annoAllAvvio)
+locale.scrivi("anno", ctx.anno);
+locale.scrivi("anno-visto", new Date().getFullYear());
+
+const anniDisponibili = () => anniDaProporre(oggiISO(), ctx.anno, ctx.arch.movimenti().map((m) => Number(m.data.slice(0, 4))));
 
 function disegnaIntestazione() {
   const nome = ctx.arch.impostazione("parrocchia", {}).nome || "La mia parrocchia";

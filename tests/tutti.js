@@ -19,4 +19,5 @@ import "./azzera.test.js";
 import "./movimentiSalvati.test.js";
 import "./gestioni.test.js";
 import "./dettato.test.js";
+import "./periodi.test.js";
 export { esegui } from "./mini.js";
