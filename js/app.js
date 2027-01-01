@@ -6,6 +6,7 @@ import * as inizio from "./ui/inizio.js";
 import * as registra from "./ui/registra.js";
 import * as movimenti from "./ui/movimenti.js";
 import * as ricerche from "./ui/ricerche.js";
+import * as grafici from "./ui/grafici.js";
 import * as rendiconto from "./ui/rendiconto.js";
 import * as fatture from "./ui/fatture.js";
 import * as banca from "./ui/banca.js";
@@ -24,6 +25,7 @@ const PAGINE = {
   registra: { modulo: registra, nome: "Registra" },
   movimenti: { modulo: movimenti, nome: "Movimenti" },
   ricerche: { modulo: ricerche, nome: "Ricerche" },
+  grafici: { modulo: grafici, nome: "Grafici" },
   fatture: { modulo: fatture, nome: "Scadenzario" },
   banca: { modulo: banca, nome: "Banca" },
   rendiconto: { modulo: rendiconto, nome: "Rendiconto" },

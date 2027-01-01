@@ -8,6 +8,11 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.21.0 – Grafici**
+- Nuova pagina **Grafici** (tra Ricerche e Scadenzario), per l'anno scelto in alto: periodo (da gennaio a oggi, anno intero, trimestri) e anno di confronto. Con l'anno in corso si confronta la stessa parte dei due anni.
+- Le stesse voci nei due anni (singole voci, voci o gruppi del Rendiconto; per importo o per differenza); una voce mese per mese; entrate e uscite per mese; soldi in cassa e banche a fine mese; totali per sigla; un anno dopo l'altro. Ogni grafico ha la sua tabella; la pagina si stampa.
+- Cifre uguali a quelle di Inizio (solo voci E e U). Se l'anno di confronto non ha movimenti nel periodo, il confronto non si mostra. Calcoli in `js/dominio/grafici.js`, disegno in HTML e CSS senza librerie in `js/ui/disegni.js`.
+
 **0.20.1 – Sigla: un'etichetta sui singoli movimenti**
 - In Registra (anche in partita doppia) c'è il campo facoltativo **Sigla** (es. TETTO), per ritrovare insieme movimenti di voci diverse; propone le sigle già usate. La voce si sceglie come prima: il campo è tornato a chiamarsi «Voce».
   Sta nel movimento (`m.sigla`, `js/dominio/sigle.js`), non tocca conti né Rendiconto. Si vede accanto alla descrizione, si cerca in Ricerche (elenco delle sigle usate, anche con «Ometti») e in Movimenti.

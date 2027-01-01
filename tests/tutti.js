@@ -21,4 +21,5 @@ import "./gestioni.test.js";
 import "./dettato.test.js";
 import "./periodi.test.js";
 import "./ricerca.test.js";
+import "./grafici.test.js";
 export { esegui } from "./mini.js";
