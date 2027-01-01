@@ -44,12 +44,12 @@ export function stessoGiorno(data, anno) {
 }
 
 /**
- * Anni da proporre in alto, dal più recente: quello in corso, quello prima, quello scelto e quelli con movimenti.
+ * Anni da proporre in alto, dal più recente: quello in corso, i due prima (per ricostruire anche un anno non ancora inserito), quello scelto e quelli con movimenti.
  * Da dicembre c'è anche l'anno dopo, per preparare i saldi di apertura e le prime registrazioni.
  */
 export function anniDaProporre(oggi, scelto, conMovimenti = []) {
   const corrente = Number(oggi.slice(0, 4));
-  const anni = new Set([corrente, corrente - 1, scelto, ...conMovimenti]);
+  const anni = new Set([corrente, corrente - 1, corrente - 2, scelto, ...conMovimenti]);
   if (oggi.slice(5, 7) === "12") anni.add(corrente + 1);
   return [...anni].sort((a, b) => b - a);
 }

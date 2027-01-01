@@ -8,6 +8,15 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.20.0 – Ricerche, sigle delle voci, due anni indietro**
+- Nuova pagina **Ricerche** (tra Movimenti e Scadenzario): si cerca in tutti gli anni con gli stessi campi di Registra (tipo, data, causale se accesa, sigla o voce, descrizione, dettaglio, importo, cassa o banca; per «Sposta soldi» da dove e verso dove).
+  I campi riempiti devono valere tutti insieme. Totali e CSV: se si cerca una voce o un dettaglio, dei movimenti con più righe conta solo la parte cercata. I saldi di apertura non si cercano.
+- **Ometti** (ricerca inversa, come in FileMaker): tutti i movimenti tranne quelli che corrispondono ai campi del riquadro; tipo e periodo restano quelli scelti. Logica in `js/dominio/ricerca.js`.
+- Da Ricerche si apre, corregge, copia ed elimina un movimento come da Movimenti; correggendone uno di un altro anno Divisio passa a quell'anno e poi torna a quello di prima.
+- **Sigle** (facoltative): una parola breve per ogni voce (es. FUN), data in Impostazioni → Piano dei conti o direttamente in Registra. In Registra il campo «Voce» si chiama ora **Sigla**:
+  scritta la sigla, la voce si sceglie da sola; si può sempre scrivere una parola o scegliere dall'elenco. Sta nel sottoconto (`sigla`), quindi è condivisa e nelle copie di sicurezza. `js/dominio/sigle.js`.
+- Anni in alto: l'anno in corso e i **due** prima (da gennaio 2027 il 2025 era sparito, se non aveva movimenti).
+
 **0.19.6 – Pronti per l'anno nuovo; Movimenti: mese corrente e intervallo di date**
 - Anno nuovo: da dicembre in alto si può già scegliere l'anno dopo, per inserire i saldi di apertura e le prime registrazioni.
   La prima volta che si apre Divisio nell'anno nuovo si passa da soli all'anno nuovo (prima restava quello scelto l'ultima volta); poi si può tornare all'anno prima.

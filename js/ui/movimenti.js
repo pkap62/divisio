@@ -130,6 +130,26 @@ function vistaAzzera(ctx) {
   </div>`;
 }
 
+/** Elimina un movimento dopo aver chiesto conferma (anche dalla pagina Ricerche). Restituisce true se è stato eliminato. */
+export async function eliminaConConferma(ctx, id) {
+  const m = ctx.arch.movimento(id);
+  if (!m) return false;
+  const f = m.fattura ? ctx.arch.fattura(m.fattura.id) : undefined;
+  const inviato = rendicontoInviato(ctx.arch, Number(m.data.slice(0, 4)));
+  const ancheUNIO = inviato ? `\n\nAttenzione: il Rendiconto ${m.data.slice(0, 4)} risulta già inviato da UNIO il ${dataIt(inviato)}; l'eliminazione va fatta anche in UNIO.` : "";
+  if (f) {
+    // movimento nato da una fattura pagata: la fattura torna "da pagare", nella stessa operazione
+    if (!confirm(`Eliminare il movimento «${m.descr}» del ${dataIt(m.data)}?\n\nViene da una fattura segnata come pagata: la fattura tornerà «Da saldare» nello scadenzario.${ancheUNIO}`)) return false;
+    await ctx.arch.salvaInsieme({ fatture: [tornaDaPagare(f, m.fattura.rata).fattura], movimentiDaEliminare: [m.id], etichetta: `Eliminazione del movimento «${m.descr}»` });
+    toast("Movimento eliminato; la fattura è di nuovo da saldare");
+  } else {
+    if (!confirm(`Eliminare il movimento «${m.descr}» del ${dataIt(m.data)}?${ancheUNIO}`)) return false;
+    await ctx.arch.eliminaMovimento(m.id);
+    toast("Movimento eliminato");
+  }
+  return true;
+}
+
 const ridisegnaElenco = (ctx) => { $("#elenco").innerHTML = elenco(ctx); };
 
 function cambiaData(quale, el, ctx) {
@@ -186,24 +206,7 @@ export const azioni = {
   },
   modifica: (el, ev, ctx) => ctx.vai("registra", { modifica: el.dataset.id }),
   copia: (el, ev, ctx) => ctx.vai("registra", { copia: el.dataset.id }),
-  async elimina(el, ev, ctx) {
-    const m = ctx.arch.movimento(el.dataset.id);
-    if (!m) return;
-    const f = m.fattura ? ctx.arch.fattura(m.fattura.id) : undefined;
-    const inviato = rendicontoInviato(ctx.arch, Number(m.data.slice(0, 4)));
-    const ancheUNIO = inviato ? `\n\nAttenzione: il Rendiconto ${m.data.slice(0, 4)} risulta già inviato da UNIO il ${dataIt(inviato)}; l'eliminazione va fatta anche in UNIO.` : "";
-    if (f) {
-      // movimento nato da una fattura pagata: la fattura torna "da pagare", nella stessa operazione
-      if (!confirm(`Eliminare il movimento «${m.descr}» del ${dataIt(m.data)}?\n\nViene da una fattura segnata come pagata: la fattura tornerà «Da saldare» nello scadenzario.${ancheUNIO}`)) return;
-      await ctx.arch.salvaInsieme({ fatture: [tornaDaPagare(f, m.fattura.rata).fattura], movimentiDaEliminare: [m.id], etichetta: `Eliminazione del movimento «${m.descr}»` });
-      toast("Movimento eliminato; la fattura è di nuovo da saldare");
-    } else {
-      if (!confirm(`Eliminare il movimento «${m.descr}» del ${dataIt(m.data)}?${ancheUNIO}`)) return;
-      await ctx.arch.eliminaMovimento(m.id);
-      toast("Movimento eliminato");
-    }
-    ridisegnaElenco(ctx);
-  },
+  async elimina(el, ev, ctx) { if (await eliminaConConferma(ctx, el.dataset.id)) ridisegnaElenco(ctx); },
   csv(el, ev, ctx) {
     // solo i movimenti mostrati (ricerca e filtri), come entrate e uscite (non in partita doppia)
     const lista = filtrati(ctx);

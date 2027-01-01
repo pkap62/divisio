@@ -5,6 +5,7 @@ import { esc, locale, oggiISO, toast, $ } from "./ui/util.js";
 import * as inizio from "./ui/inizio.js";
 import * as registra from "./ui/registra.js";
 import * as movimenti from "./ui/movimenti.js";
+import * as ricerche from "./ui/ricerche.js";
 import * as rendiconto from "./ui/rendiconto.js";
 import * as fatture from "./ui/fatture.js";
 import * as banca from "./ui/banca.js";
@@ -22,6 +23,7 @@ const PAGINE = {
   inizio: { modulo: inizio, nome: "Inizio" },
   registra: { modulo: registra, nome: "Registra" },
   movimenti: { modulo: movimenti, nome: "Movimenti" },
+  ricerche: { modulo: ricerche, nome: "Ricerche" },
   fatture: { modulo: fatture, nome: "Scadenzario" },
   banca: { modulo: banca, nome: "Banca" },
   rendiconto: { modulo: rendiconto, nome: "Rendiconto" },
@@ -40,6 +42,7 @@ const ctx = {
     window.scrollTo(0, 0);
     $("#principale").focus({ preventScroll: true });
   },
+  scegliAnno(anno) { ctx.anno = anno; locale.scrivi("anno", anno); },
   aggiorna() { disegna(true); },
   aggiornaIntestazione() { disegnaIntestazione(); },
 };
@@ -210,8 +213,7 @@ function collega() {
     annulla().catch((e) => { console.error(e); toast("Non è stato possibile annullare: " + e.message); });
   });
   $("#anno").addEventListener("change", (ev) => {
-    ctx.anno = Number(ev.target.value);
-    locale.scrivi("anno", ctx.anno);
+    ctx.scegliAnno(Number(ev.target.value));
     ctx.vai(ctx.pagina);
   });
 }

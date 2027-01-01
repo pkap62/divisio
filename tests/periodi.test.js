@@ -36,11 +36,12 @@ test("periodi: cambiando anno le date passano allo stesso giorno", () => {
   uguale(stessoGiorno("", 2027), "");
 });
 
-test("anni: da dicembre si può scegliere anche l'anno dopo", () => {
-  uguale(anniDaProporre("2026-11-30", 2026), [2026, 2025]);
-  uguale(anniDaProporre("2026-12-01", 2026), [2027, 2026, 2025]);
-  uguale(anniDaProporre("2027-01-01", 2026, [2024, 2026]), [2027, 2026, 2024]);
-  uguale(anniDaProporre("2027-03-01", 2025), [2027, 2026, 2025]);
+test("anni: i due anni prima ci sono sempre; da dicembre si può scegliere anche l'anno dopo", () => {
+  uguale(anniDaProporre("2026-11-30", 2026), [2026, 2025, 2024]);
+  uguale(anniDaProporre("2026-12-01", 2026), [2027, 2026, 2025, 2024]);
+  uguale(anniDaProporre("2027-01-01", 2027), [2027, 2026, 2025], "a gennaio 2027 il 2025 resta, anche senza movimenti");
+  uguale(anniDaProporre("2027-01-01", 2026, [2023, 2026]), [2027, 2026, 2025, 2023]);
+  uguale(anniDaProporre("2027-03-01", 2024), [2027, 2026, 2025, 2024]);
 });
 
 test("anni: alla prima apertura dell'anno nuovo si passa all'anno nuovo, una volta sola", () => {
