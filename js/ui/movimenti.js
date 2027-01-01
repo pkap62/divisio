@@ -24,7 +24,7 @@ function filtrati({ arch, anno }) {
   const { da, a, errore } = limiti(anno);
   if (errore) return [];
   return movimentiAnno(arch.movimenti(), anno).filter((m) => {
-    if (q && !norm(`${m.descr} ${m.causale ?? ""} ${m.righe.map((r) => arch.nomeConto(r.conto) + " " + r.conto + " " + (r.nota ?? "")).join(" ")}`).includes(q)) return false;
+    if (q && !norm(`${m.descr} ${m.sigla ?? ""} ${m.causale ?? ""} ${m.righe.map((r) => arch.nomeConto(r.conto) + " " + r.conto + " " + (r.nota ?? "")).join(" ")}`).includes(q)) return false;
     if (filtro.cassa && !m.righe.some((r) => r.conto === filtro.cassa)) return false;
     if (m.data < da || m.data > a) return false;
     if (filtro.tipo && analizza(m).tipo !== filtro.tipo) return false;

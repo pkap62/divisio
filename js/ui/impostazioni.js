@@ -14,7 +14,6 @@ import { VERSIONE } from "../versione.js";
 import { conDettato, CHIAVE_DETTATO } from "./registra.js";
 import { stessaBanca, unisciBanche } from "../dominio/unisciBanche.js";
 import { ripartiDaZero, GRUPPI_IMPOSTAZIONI } from "../dominio/azzera.js";
-import { pulisciSigla, problemaSigla } from "../dominio/sigle.js";
 import { tornaDaPagare } from "../dominio/scadenzario.js";
 import { percentualeContributo } from "../dominio/rendiconto.js";
 
@@ -413,14 +412,12 @@ export function vista(ctx) {
       aggiungere, mettere "fuori uso" (non compaiono più negli elenchi, ma i movimenti già registrati restano) oppure <b>eliminare</b>, se nessun movimento li usa.
       I sottoconti aggiunti valgono solo per questa parrocchia; con la cartella condivisa i collaboratori vedono lo stesso piano dei conti.
       Cassa e banche si cambiano più sopra, in «Cassa e banche»: qui si vedono nello stesso ordine.</p>
-    <p class="hint"><b>Sigla</b> (facoltativa): una parola breve, es. FUN per i funerali. Scritta nel campo «Sigla» di Registra o di Ricerche richiama subito quella voce.</p>
     ${GRUPPI.map((g) => `<details data-chiave="gruppo-${g.codice}"><summary>${g.codice} · ${esc(g.nome)}</summary>
       ${g.voci.map((v) => v.codice === VOCE_CASSE ? vocePianoCasse(arch, v) : `<div class="voce-piano"><div class="riga"><b class="spazio">${v.codice} ${esc(v.nome)}</b>
           <button class="btn sec piccolo" data-azione="aggiungiSottoconto" data-voce="${v.codice}">+ Sottoconto</button></div>
         ${[...arch.conti.values()].filter((c) => c.codice.startsWith(v.codice + "-")).sort((a, b) => a.codice.localeCompare(b.codice)).map((c) => `
-          <div class="sottoconto con-sigla ${c.attivo === false ? "spento" : ""}"><span class="codice">${c.codice}</span>
+          <div class="sottoconto ${c.attivo === false ? "spento" : ""}"><span class="codice">${c.codice}</span>
             <input type="text" value="${esc(c.nome)}" data-cambia="rinomina" data-codice="${c.codice}" aria-label="Nome del sottoconto ${c.codice}">
-            <input type="text" class="sigla" value="${esc(c.sigla ?? "")}" placeholder="sigla" data-cambia="sigla" data-codice="${c.codice}" aria-label="Sigla del sottoconto ${c.codice}">
             <label class="spunta"><input type="checkbox" ${c.attivo === false ? "" : "checked"} ${c.codice === CASSA ? "disabled" : ""} data-cambia="attivo" data-codice="${c.codice}"> in uso</label>
             ${isCassaBanca(c.codice) ? "" : usati.has(c.codice)
               ? `<span class="hint" title="Un sottoconto usato da movimenti si può solo mettere fuori uso">usato nei movimenti</span>`
@@ -507,15 +504,6 @@ export const cambia = {
     if (!nome) { el.value = ctx.arch.nomeConto(el.dataset.codice); return; }
     await ctx.arch.salvaConto({ codice: el.dataset.codice, nome });
     toast("Nome cambiato ✓");
-  },
-  async sigla(el, ev, ctx) {
-    const c = ctx.arch.conti.get(el.dataset.codice), sigla = pulisciSigla(el.value);
-    const problema = problemaSigla(ctx.arch.conti.values(), c.codice, sigla);
-    if (problema) { toast(problema); el.value = c.sigla ?? ""; return; }
-    el.value = sigla;
-    if (sigla === (c.sigla ?? "")) return;
-    await ctx.arch.salvaConto({ codice: c.codice, sigla });
-    toast(sigla ? `Sigla ${sigla} salvata ✓` : "Sigla tolta ✓");
   },
   async attivo(el, ev, ctx) {
     await ctx.arch.salvaConto({ codice: el.dataset.codice, attivo: el.checked });

@@ -9,14 +9,14 @@ const BANCA = "A02-01-02";
 const conti = new Map([...sottocontiIniziali().map((c) => [c.codice, c]), [BANCA, { codice: BANCA, nome: "Banco Esempio", attivo: true }]]);
 const nome = (c) => conti.get(c)?.nome ?? c;
 const movimenti = [
-  { id: "a", data: "2026-03-01", descr: "Offerte funerali", tipo: "entrata", causale: "EOO", righe: [
+  { id: "a", data: "2026-03-01", descr: "Offerte funerali", tipo: "entrata", causale: "EOO", sigla: "ESEQUIE", righe: [
     { conto: "E01-03-05", dare: 0, avere: 5000, nota: "Esequie Mario Rossi" }, { conto: "E01-03-05", dare: 0, avere: 3000, nota: "Esequie Anna Bianchi" },
     { conto: "A02-01-01", dare: 8000, avere: 0 }] },
   { id: "b", data: "2026-03-02", descr: "Bolletta luce", tipo: "uscita", righe: [{ conto: "U08-01-01", dare: 12345, avere: 0 }, { conto: BANCA, dare: 0, avere: 12345 }] },
-  { id: "c", data: "2026-03-05", descr: "Versamento in banca", tipo: "spostamento", righe: [{ conto: BANCA, dare: 8000, avere: 0 }, { conto: "A02-01-01", dare: 0, avere: 8000 }] },
+  { id: "c", data: "2026-03-05", descr: "Versamento in banca", tipo: "spostamento", sigla: "TETTO 2026", righe: [{ conto: BANCA, dare: 8000, avere: 0 }, { conto: "A02-01-01", dare: 0, avere: 8000 }] },
   { id: "d", data: "2026-01-01", descr: "Saldi di apertura 2026", tipo: "apertura", righe: [{ conto: "A02-01-01", dare: 100, avere: 0 }, { conto: "P01-01-01", dare: 0, avere: 100 }] },
 ];
-const senzaId = (m) => ({ data: m.data, descr: m.descr, tipo: m.tipo, causale: m.causale, righe: m.righe });
+const senzaId = (m) => ({ data: m.data, descr: m.descr, tipo: m.tipo, causale: m.causale, sigla: m.sigla, righe: m.righe });
 
 test("salvati: il CSV scaricato da Movimenti torna com'era (saldi di apertura esclusi)", () => {
   const csv = "﻿" + entrateUsciteCSV(movimenti, nome);

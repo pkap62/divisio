@@ -208,9 +208,6 @@ td.stato-rata .hint { margin: 3px 0 0; }
 /* piano dei conti */
 .voce-piano { border-top: 1px solid var(--linea); padding: 10px 0; }
 .sottoconto { display: grid; grid-template-columns: 90px 1fr auto 6.5em; gap: 10px; align-items: center; margin: 6px 0 0 8px; }
-.sottoconto.con-sigla { grid-template-columns: 90px 1fr 7em auto 6.5em; }
-.sottoconto input.sigla { text-transform: uppercase; }
-.sottoconto input.sigla::placeholder { text-transform: none; }
 .sottoconto input[type=text] { font-size: 16px; padding: 6px 10px; }
 .sottoconto .hint { font-size: 13px; line-height: 1.2; }
 .cestino { background: none; border: 0; padding: 6px; border-radius: 8px; color: var(--rosso); cursor: pointer; display: inline-flex; }
@@ -222,7 +219,7 @@ td.stato-rata .hint { margin: 3px 0 0; }
   .saldo .valore { font-size: 22px; }
   th, td { padding: 6px 4px; }
   .griglia.voce, .griglia.dettaglio { grid-template-columns: 1fr; }
-  .sottoconto { grid-template-columns: 1fr auto 6.5em; } .sottoconto.con-sigla { grid-template-columns: 1fr 6em auto 6.5em; } .sottoconto .codice { grid-column: 1 / -1; }
+  .sottoconto { grid-template-columns: 1fr auto 6.5em; } .sottoconto .codice { grid-column: 1 / -1; }
   table.scadenze > tbody > tr:first-child { display: none; }
   table.scadenze > tbody > tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--linea); padding: 6px 0; }
   table.scadenze > tbody > tr > td { border: 0; padding: 2px 4px; }
@@ -275,6 +272,11 @@ table.capito .manca { color: var(--arancio); font-weight: 650; }
 .forse-voci button { flex: 0 1 auto; min-width: 0; }
 .da-controllare { outline: 3px solid #e0a030; outline-offset: 2px; border-radius: 8px; }
 input.da-controllare, select.da-controllare { background: var(--arancio-chiaro); }
+
+/* ---------- sigla dei movimenti ---------- */
+input.sigla { text-transform: uppercase; }
+input.sigla::placeholder { text-transform: none; }
+.sigla-mov { display: inline-block; border: 1px solid var(--blu); border-radius: 6px; padding: 0 7px; font-size: 13px; font-weight: 650; color: var(--blu); background: var(--blu-chiaro); white-space: nowrap; }
 
 /* ---------- Ricerche ---------- */
 .modulo.ometti { border-color: var(--arancio); box-shadow: inset 4px 0 0 var(--arancio); }

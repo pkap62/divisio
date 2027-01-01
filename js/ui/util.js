@@ -50,7 +50,7 @@ export const locale = {
 /**
  * <option> dei sottoconti raggruppati per voce del Rendiconto.
  * tipi: ordine dei tipi da mostrare (es. ["E","PG","A","P"]); escludi: funzione codice → true per nascondere;
- * cerca: testo per filtrare (nome, codice o sigla); selezionato: codice da tenere comunque visibile.
+ * cerca: testo per filtrare; selezionato: codice da tenere comunque visibile.
  */
 export function opzioniConti(conti, { tipi, escludi = () => false, cerca = "", selezionato = "", vuota = "— scegli la voce —" }) {
   const q = norm(cerca).trim();
@@ -58,7 +58,7 @@ export function opzioniConti(conti, { tipi, escludi = () => false, cerca = "", s
   for (const c of conti) {
     if (escludi(c.codice) && c.codice !== selezionato) continue;
     const v = voceDi(c.codice);
-    if (q && c.codice !== selezionato && !norm(`${c.sigla ?? ""} ${c.nome} ${c.codice} ${VOCI.find((x) => x.codice === v)?.nome}`).includes(q)) continue;
+    if (q && c.codice !== selezionato && !norm(`${c.nome} ${c.codice} ${VOCI.find((x) => x.codice === v)?.nome}`).includes(q)) continue;
     if (!perVoce.has(v)) perVoce.set(v, []);
     perVoce.get(v).push(c);
   }
@@ -68,7 +68,7 @@ export function opzioniConti(conti, { tipi, escludi = () => false, cerca = "", s
       const elenco = perVoce.get(v.codice);
       if (!elenco) continue;
       html += `<optgroup label="${esc(v.codice + " · " + v.nome)}">${elenco.sort(v.codice === "A02-01" ? confrontaCasse : (a, b) => a.codice.localeCompare(b.codice))
-        .map((c) => `<option value="${c.codice}" ${c.codice === selezionato ? "selected" : ""}>${c.sigla ? `${esc(c.sigla)} · ` : ""}${esc(c.nome)} (${c.codice})</option>`).join("")}</optgroup>`;
+        .map((c) => `<option value="${c.codice}" ${c.codice === selezionato ? "selected" : ""}>${esc(c.nome)} (${c.codice})</option>`).join("")}</optgroup>`;
     }
   }
   return html;

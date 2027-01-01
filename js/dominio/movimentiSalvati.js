@@ -9,6 +9,7 @@ import { parseEuro } from "./importi.js";
 import { codiceValido, isCassaBanca } from "./piano.js";
 import { verificaMovimento, analizza } from "./scritture.js";
 import { nuovoId } from "./unione.js";
+import { pulisciSigla } from "./sigle.js";
 import { stessaBanca } from "./unisciBanche.js";
 import { trovaMovimentoSimile, importoConSegno } from "./doppioni.js";
 
@@ -62,7 +63,7 @@ function contiMancanti(movimenti, conti, daDove) {
 
 /* ---------- CSV scaricato dalla pagina Movimenti ---------- */
 const COLONNE_CSV = { data: "data", causale: "causale", descr: "descrizione", dettaglio: "dettaglio", voce: "voce", nomeVoce: "nome voce",
-  cassa: "cassa / banca", entrate: "entrate", uscite: "uscite", altro: "spostamenti e altro" };
+  cassa: "cassa / banca", entrate: "entrate", uscite: "uscite", altro: "spostamenti e altro", sigla: "sigla" };
 
 /** "15/03/2026" (anche "15/3/26", "2026-03-15") → "2026-03-15" */
 function dataISO(s) {
@@ -85,14 +86,14 @@ function daCSV(testo, { conti }) {
   const trovaCassa = (nome) => casse.find((c) => norm(c.nome) === norm(nome)) ?? (casse.filter((c) => stessaBanca(c.nome, nome)).length === 1 ? casse.find((c) => stessaBanca(c.nome, nome)) : null);
   const problemi = [], movimenti = [], contiNuovi = new Map();
   const saltaAvviso = new Set();
-  let gruppo = null;   // righe consecutive dello stesso movimento (stessa data, causale, descrizione e cassa)
+  let gruppo = null;   // righe consecutive dello stesso movimento (stessa data, causale, descrizione, sigla e cassa)
   const chiudi = () => {
     if (!gruppo) return;
     const g = gruppo; gruppo = null;
     const voci = g.righe.map((r) => ({ conto: r.voce, dare: r.uscite, avere: r.entrate, ...(r.dettaglio ? { nota: r.dettaglio } : {}) }));
     const netto = voci.reduce((s, r) => s + r.avere - r.dare, 0);
     if (!netto) { problemi.push(`Riga ${g.riga}: «${g.descr}» ha entrate e uscite che si annullano: non caricato.`); return; }
-    const m = { id: nuovoId(), data: g.data, descr: g.descr, tipo: netto > 0 ? "entrata" : "uscita", ...(g.causale ? { causale: g.causale } : {}),
+    const m = { id: nuovoId(), data: g.data, descr: g.descr, tipo: netto > 0 ? "entrata" : "uscita", ...(g.causale ? { causale: g.causale } : {}), ...(g.sigla ? { sigla: g.sigla } : {}),
       righe: [...voci, { conto: g.cassa, dare: Math.max(netto, 0), avere: Math.max(-netto, 0) }] };
     aggiungi(m, g.riga);
   };
@@ -111,7 +112,7 @@ function daCSV(testo, { conti }) {
     if (!v("data") && norm(descr) === "totale") continue;   // riga dei totali
     if (!data) { chiudi(); problemi.push(`Riga ${n}: data non leggibile («${v("data")}»).`); continue; }
     if (!descr) { chiudi(); problemi.push(`Riga ${n}: manca la descrizione.`); continue; }
-    const voce = v("voce").toUpperCase(), nomeVoce = v("nomeVoce"), causale = v("causale");
+    const voce = v("voce").toUpperCase(), nomeVoce = v("nomeVoce"), causale = v("causale"), sigla = pulisciSigla(v("sigla"));
     const entrate = parseEuro(v("entrate")), uscite = parseEuro(v("uscite")), altro = parseEuro(v("altro"));
     if ([entrate, uscite, altro].some(Number.isNaN)) { chiudi(); problemi.push(`Riga ${n}: importo non leggibile.`); continue; }
 
@@ -122,7 +123,7 @@ function daCSV(testo, { conti }) {
         const [da, verso] = v("cassa").split("→").map((x) => x.trim());
         const cDa = trovaCassa(da), cVerso = trovaCassa(verso);
         if (!cDa || !cVerso) { problemi.push(`Riga ${n}: spostamento «${v("cassa")}»: ${[!cDa && da, !cVerso && verso].filter(Boolean).map((x) => `«${x}»`).join(" e ")} non ${!cDa && !cVerso ? "sono" : "è"} tra le casse e banche di Divisio.`); continue; }
-        aggiungi({ id: nuovoId(), data, descr, tipo: "spostamento", ...(causale ? { causale } : {}),
+        aggiungi({ id: nuovoId(), data, descr, tipo: "spostamento", ...(causale ? { causale } : {}), ...(sigla ? { sigla } : {}),
           righe: [{ conto: cVerso.codice, dare: Math.abs(altro), avere: 0 }, { conto: cDa.codice, dare: 0, avere: Math.abs(altro) }] }, n);
         continue;
       }
@@ -141,8 +142,8 @@ function daCSV(testo, { conti }) {
     if (nomeCassa.includes(",")) { chiudi(); problemi.push(`Riga ${n}: «${descr}» usa più casse o banche insieme (${nomeCassa}): dal CSV non si può dividere l'importo. Usi la copia di sicurezza.`); continue; }
     const cassa = trovaCassa(nomeCassa);
     if (!cassa) { chiudi(); problemi.push(`Riga ${n}: la cassa o banca «${nomeCassa}» non c'è in Divisio: la aggiunga in Impostazioni → Cassa e banche e carichi di nuovo il file.`); continue; }
-    const stesso = gruppo && gruppo.data === data && gruppo.descr === descr && gruppo.causale === causale && gruppo.cassa === cassa.codice;
-    if (!stesso) { chiudi(); gruppo = { riga: n, data, descr, causale, cassa: cassa.codice, righe: [] }; }
+    const stesso = gruppo && gruppo.data === data && gruppo.descr === descr && gruppo.causale === causale && gruppo.sigla === sigla && gruppo.cassa === cassa.codice;
+    if (!stesso) { chiudi(); gruppo = { riga: n, data, descr, causale, sigla, cassa: cassa.codice, righe: [] }; }
     gruppo.righe.push({ voce, dettaglio: v("dettaglio"), entrate: Math.abs(entrate), uscite: Math.abs(uscite) });
   }
   chiudi();

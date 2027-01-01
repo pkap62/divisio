@@ -54,7 +54,7 @@
     <line x1="23" y1="57" x2="43" y2="25" stroke="#e0b252" stroke-width="8" stroke-linecap="round"/></svg></div>
   <p>Contabilità parrocchiale semplice adatta alle parrocchie della Diocesi di Firenze</p>
   <p class="autore">Software ideato da Don Paolo Capecchi e realizzato con Intelligenza artificiale</p>
-  <p class="versione">Versione <span id="versione">0.20.0</span></p>
+  <p class="versione">Versione <span id="versione">0.20.1</span></p>
 </header>
 
 <h1>Guida per iniziare e per l'uso di ogni giorno</h1>
@@ -96,8 +96,8 @@ da dove il Rendiconto si invia in Curia come sempre.</p>
 (per esempio prima di riportarli in UNIO). Il programma è offerto così com'è: l'autore non si assume responsabilità per eventuali errori.</div>
 
 <div class="box nota novita"><b>Novità della versione 0.20:</b> la pagina <b>Ricerche</b>, tra Movimenti e Scadenzario: trova i movimenti di tutti gli anni
-con gli stessi campi di Registra, e con <b>Ometti</b> trova tutto <b>tranne</b> quello che si è scritto. In <b>Registra</b> il campo «Voce» si chiama ora <b>Sigla</b>:
-a ogni voce si può dare una sigla (es. FUN) per richiamarla subito (capitolo 9). In alto si possono scegliere anche i <b>due anni prima</b> di quello in corso.</div>
+con gli stessi campi di Registra, e con <b>Ometti</b> trova tutto <b>tranne</b> quello che si è scritto. In <b>Registra</b> a ogni movimento si può mettere una <b>sigla</b>
+(es. TETTO, facoltativa): un'etichetta per ritrovare insieme movimenti di voci diverse (capitolo 9). In alto si possono scegliere anche i <b>due anni prima</b> di quello in corso.</div>
 <div class="box nota novita"><b>Novità della versione 0.19.6:</b> da dicembre in alto si può già scegliere l'<b>anno dopo</b>,
 e alla prima apertura di gennaio Divisio passa da solo all'anno nuovo (capitolo 13). In <b>Movimenti</b>, nella casella <b>Periodo</b>, oltre ai trimestri si può scegliere
 il <b>mese corrente</b> oppure un <b>intervallo di date</b> (dal giorno… al giorno…).</div>
@@ -362,10 +362,11 @@ Se qualcosa non va, <span class="bottone">Togli i movimenti caricati da UNIO</sp
     <b>Chi non vuole che quello che dice passi da server su internet non accenda questa funzione</b>: l'inserimento a mano resta sempre disponibile.</div></td></tr>
   <tr><td>un'<b>uscita</b> (bollette, acquisti, rimborsi…)</td><td><span class="bottone">− Uscita</span>, come sopra.</td></tr>
   <tr><td>contanti versati in banca</td><td><span class="bottone">⇄ Sposta soldi</span>: da dove escono e dove arrivano.</td></tr>
-  <tr><td>trovare la voce giusta</td><td>Nel campo <b>Sigla</b> scriva una parola (es. "funer", "luce") e scelga dall'elenco accanto.
-    Se la voce ha una <b>sigla</b>, basta scrivere quella (es. FUN): la voce si sceglie da sola.</td></tr>
-  <tr><td>dare una <b>sigla</b> a una voce (facoltativo)</td><td>In Registra: scelga la voce e, sotto, clicchi <b>dai una sigla</b>. Oppure Impostazioni → <b>Piano dei conti</b>, nella casella «sigla» accanto al nome.
-    Al massimo 10 lettere o cifre, senza spazi; maiuscole e minuscole sono uguali; due voci non possono avere la stessa sigla. Con la cartella condivisa le sigle valgono anche per i collaboratori.</td></tr>
+  <tr><td>trovare la voce giusta</td><td>Nel campo "Cerca la voce" scriva una parola (es. "funer", "luce") e scelga dall'elenco.</td></tr>
+  <tr><td>mettere una <b>sigla</b> a un movimento (facoltativo)</td><td>In Registra, nel campo <b>Sigla</b>, scriva un'etichetta breve, per esempio TETTO su tutte le spese e le offerte per il tetto.
+    La voce si sceglie come sempre: la sigla non cambia i conti né il Rendiconto, serve solo a ritrovare quei movimenti. Mentre si scrive Divisio propone le sigle già usate (al massimo 20 caratteri; maiuscole e minuscole sono uguali).
+    Per metterla o toglierla a un movimento già registrato: Movimenti → "Dettagli" → <span class="bottone">Modifica</span>.
+    La sigla si vede accanto alla descrizione, si cerca in <b>Ricerche</b> e c'è anche nel file CSV.</td></tr>
   <tr><td><b>partite di giro</b> (Giornata missionaria, Quaresima di carità…)</td><td>La raccolta è un'<b>entrata</b> sulla voce della colletta; il versamento alla Diocesi è un'<b>uscita</b> sulla stessa voce.
     Divisio la tiene da parte: non la conta tra le entrate della parrocchia e in Inizio ricorda quanto resta da versare.</td></tr>
   <tr><td><b>correggere</b> o <b>eliminare</b></td><td>Movimenti → apra "Dettagli" sul movimento → <span class="bottone">Modifica</span> o <span class="bottone">Elimina</span> (chiede sempre conferma).</td></tr>
@@ -377,12 +378,13 @@ Se qualcosa non va, <span class="bottone">Togli i movimenti caricati da UNIO</sp
     si apre Registra già compilato, con la data di oggi. Controlli data e importo e prema <span class="bottone">Registra</span>.</td></tr>
   <tr><td><b>ordinare</b> i movimenti</td><td>Movimenti → clicchi sul titolo di una colonna: <b>Data</b>, <b>Descrizione</b>, <b>Voce</b>, <b>Cassa / banca</b> o <b>Importo</b>.
     Un secondo clic inverte l'ordine (▲ / ▼). «Torna all'ordine di data» rimette i più recenti in alto. Divisio ricorda l'ordine scelto su questo computer.</td></tr>
-  <tr><td><b>ricerche</b> in tutti gli anni</td><td>Pagina <b>Ricerche</b>. Riempia solo i campi che servono: tipo, periodo, sigla o voce, descrizione, dettaglio, importo, cassa o banca
+  <tr><td><b>ricerche</b> in tutti gli anni</td><td>Pagina <b>Ricerche</b>. Riempia solo i campi che servono: tipo, periodo, voce, sigla, descrizione, dettaglio, importo, cassa o banca
     (e la causale, se è accesa in Impostazioni). Se sono più di uno devono valere tutti insieme; i risultati compaiono mentre si scrive, con i totali.
-    <ul><li><b>Sigla</b>: scelta una voce cerca quella; scritta solo una parola (es. «utenze») cerca tutte le voci che la contengono.</li>
+    <ul><li><b>Sigla</b>: si sceglie fra quelle già usate; i totali dicono, per esempio, quanto è entrato e quanto è uscito per TETTO.</li>
+    <li><b>Voce</b>: scelta una voce cerca quella; scritta solo una parola (es. «utenze») cerca tutte le voci che la contengono.</li>
     <li><b>Importo</b>: solo il primo campo = esattamente quell'importo; con «fino a» = da… a….</li>
     <li><b>Ometti</b> (ricerca inversa, come in FileMaker): mostra tutti i movimenti <b>tranne</b> quelli che corrispondono ai campi del riquadro. Tipo e periodo restano quelli scelti:
-      per esempio «Uscite», «Anno 2026», sigla LUCE e Ometti = tutte le uscite del 2026 tranne la luce.</li></ul>
+      per esempio «Uscite», «Anno 2026», voce «luce» e Ometti = tutte le uscite del 2026 tranne la luce.</li></ul>
     Se un movimento ha più righe, nei totali conta solo la parte cercata. I saldi di apertura non si cercano qui. Da «Dettagli» si può modificare o eliminare, come in Movimenti.</td></tr>
   <tr><td>cercare o esportare nell'anno</td><td>Movimenti: cerca per parola, cassa, periodo, tipo. In <b>Periodo</b> si sceglie tutto l'anno, il <b>mese corrente</b>, un trimestre
     o <b>Intervallo di date…</b>: compaiono le caselle «Dal» e «Al» (i due giorni sono compresi). Le date sono dell'anno scelto in alto; il mese corrente c'è solo per l'anno in corso.
@@ -693,7 +695,7 @@ e si può annullare subito con <span class="bottone">↶ Annulla</span>. In UNIO
   <tr><td>Non vedo l'ultima versione</td><td>Chiuda e riapra Divisio (a volte serve aspettare una decina di minuti dalla pubblicazione).</td></tr>
 </table>
 
-<footer>Divisio · guida aggiornata al 1 gennaio 2027 (versione <span class="versione-guida">0.20.0</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
+<footer>Divisio · guida aggiornata al 1 gennaio 2027 (versione <span class="versione-guida">0.20.1</span>) · Il codice del programma è pubblico su github.com/pkap62/divisio.
 I conti di ogni parrocchia restano sui suoi computer e nel suo Google Drive.</footer>
 </div>
 <script type="module">

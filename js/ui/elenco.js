@@ -89,7 +89,7 @@ export function tabellaMovimenti(lista, arch, { dettagli = false, progressivo = 
       const d = descrivi(m, arch);
       const classe = d.segno > 0 ? "pos" : d.segno < 0 ? "neg" : "";
       const aperto = dettagli && dettagliAperti.has(m.id);
-      return `<tr class="${aperto ? "con-dettagli" : ""}"><td class="nowrap">${dataIt(m.data)}</td><td>${esc(m.descr)}${m.fattura ? ` <span class="pill">da fattura</span>` : ""}
+      return `<tr class="${aperto ? "con-dettagli" : ""}"><td class="nowrap">${dataIt(m.data)}</td><td>${esc(m.descr)}${m.sigla ? ` <span class="sigla-mov" title="Sigla">${esc(m.sigla)}</span>` : ""}${m.fattura ? ` <span class="pill">da fattura</span>` : ""}
         ${dettagli ? `<br><button type="button" class="apri-dettagli" data-azione="dettagli" data-id="${esc(m.id)}" aria-expanded="${aperto}">${aperto ? "▾" : "▸"} Dettagli</button>` : ""}</td>
         <td>${d.voce}</td><td>${d.cassa}</td><td class="n ${classe}">${d.segno > 0 ? "+" : d.segno < 0 ? "−" : ""}${eur(d.importo)}</td>${progressivo
           ? `<td class="n ${(progressivo.get(m.id) ?? 0) < 0 ? "neg" : ""}">${progressivo.has(m.id) ? eur(progressivo.get(m.id)) : ""}</td>` : ""}</tr>

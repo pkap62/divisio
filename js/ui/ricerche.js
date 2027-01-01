@@ -2,7 +2,7 @@
 // Con «Ometti» (come in FileMaker) si trova tutto tranne quello che si è scritto. Il calcolo è in dominio/ricerca.js.
 
 import { cercaMovimenti, haContenuto, haCriteri, importoCercato, totaliRicerca, perCSV } from "../dominio/ricerca.js";
-import { contoPerSigla } from "../dominio/sigle.js";
+import { sigleUsate, stessaSigla } from "../dominio/sigle.js";
 import { causaliPer, causaleDa, etichettaCausale } from "../dominio/causali.js";
 import { VOCI, voceDi, isCassaBanca, casseInOrdine, contiUsati } from "../dominio/piano.js";
 import { parseEuro } from "../dominio/importi.js";
@@ -13,8 +13,8 @@ import { eliminaConConferma } from "./movimenti.js";
 import { conCausale } from "./registra.js";
 
 const TIPI = [["", "Tutti", "sposta"], ["entrata", "+ Entrate", "entrata"], ["uscita", "− Uscite", "uscita"], ["spostamento", "⇄ Sposta soldi", "sposta"]];
-/** periodo: "" = tutti gli anni, "2026" = un anno, "date" = dal… al…; sigla: testo scritto; voce: codice scelto nell'elenco. */
-const vuota = () => ({ tipo: "", periodo: "", da: "", a: "", ometti: false, causale: "", sigla: "", voce: "", daSigla: false, descr: "", dettaglio: "",
+/** periodo: "" = tutti gli anni, "2026" = un anno, "date" = dal… al…; sigla: etichetta scelta; cercaVoce: testo scritto; voce: codice scelto nell'elenco. */
+const vuota = () => ({ tipo: "", periodo: "", da: "", a: "", ometti: false, causale: "", sigla: "", cercaVoce: "", voce: "", descr: "", dettaglio: "",
   importo: "", importoA: "", cassa: "", daCassa: "", versoCassa: "" });
 let R = vuota();
 let ordine = { campo: "data", verso: "giu" };
@@ -33,7 +33,7 @@ function contiCercabili(ctx) {
   const usati = contiUsati(ctx.arch.movimenti());
   return [...ctx.arch.conti.values()].filter((c) => !isCassaBanca(c.codice) && (c.attivo !== false || usati.has(c.codice)));
 }
-const contieneVoce = (c, testo) => norm(`${c.sigla ?? ""} ${c.nome} ${c.codice} ${VOCI.find((x) => x.codice === voceDi(c.codice))?.nome}`).includes(norm(testo).trim());
+const contieneVoce = (c, testo) => norm(`${c.nome} ${c.codice} ${VOCI.find((x) => x.codice === voceDi(c.codice))?.nome}`).includes(norm(testo).trim());
 
 /** I criteri per dominio/ricerca.js, oppure { errore }. I campi che non si vedono (es. la voce con «Sposta soldi») non contano. */
 function criteri(ctx) {
@@ -43,8 +43,8 @@ function criteri(ctx) {
   const date = R.periodo === "date" ? { da: R.da, a: R.a } : R.periodo ? { da: `${R.periodo}-01-01`, a: `${R.periodo}-12-31` } : { da: "", a: "" };
   if (date.da && date.a && date.da > date.a) return { errore: "La data «Dal» viene dopo la data «Al»: le controlli." };
   // scelta una voce vale quella; altrimenti tutte le voci che contengono il testo scritto (es. «utenze»)
-  const voci = R.voce ? [R.voce] : R.sigla.trim() ? contiCercabili(ctx).filter((c) => contieneVoce(c, R.sigla)).map((c) => c.codice) : null;
-  return { ...date, tipo: R.tipo, ometti: R.ometti, causale: conCausale(ctx.arch) ? R.causale : "", descr: R.descr, importo,
+  const voci = R.voce ? [R.voce] : R.cercaVoce.trim() ? contiCercabili(ctx).filter((c) => contieneVoce(c, R.cercaVoce)).map((c) => c.codice) : null;
+  return { ...date, tipo: R.tipo, ometti: R.ometti, causale: conCausale(ctx.arch) ? R.causale : "", sigla: R.sigla, descr: R.descr, importo,
     ...(sposta() ? { voci: null, dettaglio: "", cassa: "", daCassa: R.daCassa, versoCassa: R.versoCassa }
       : { voci, dettaglio: R.dettaglio, cassa: R.cassa, daCassa: "", versoCassa: "" }) };
 }
@@ -59,7 +59,8 @@ function aParole(ctx, f) {
     + (R.periodo === "date" ? `${f.da ? ` dal ${dataIt(f.da)}` : ""}${f.a ? ` al ${dataIt(f.a)}` : ""}` || " di tutti gli anni" : R.periodo ? ` del ${R.periodo}` : " di tutti gli anni");
   const cosa = [
     f.causale && `causale «${esc(etichettaCausale(f.causale))}»`,
-    f.voci && (R.voce ? `voce ${nome(R.voce)}` : `voci che contengono «${esc(R.sigla.trim())}»`),
+    f.sigla && `sigla «${esc(f.sigla)}»`,
+    f.voci && (R.voce ? `voce ${nome(R.voce)}` : `voci che contengono «${esc(R.cercaVoce.trim())}»`),
     f.descr.trim() && `descrizione con «${esc(f.descr.trim())}»`,
     f.dettaglio.trim() && `dettaglio con «${esc(f.dettaglio.trim())}»`,
     f.importo && (f.importo.min === f.importo.max ? `importo ${eur(f.importo.min)}` : f.importo.min ? `importo da ${eur(f.importo.min)} a ${eur(f.importo.max)}` : `importo fino a ${eur(f.importo.max)}`),
@@ -97,7 +98,7 @@ function risultati(ctx) {
 
 /** Elenco delle voci; con un testo scritto, la prima riga vuol dire «tutte quelle che lo contengono». */
 function opzioniVoce(ctx) {
-  const t = R.sigla.trim();
+  const t = R.cercaVoce.trim();
   return opzioniConti(contiCercabili(ctx).map((c) => (c.attivo === false ? { ...c, nome: `${c.nome} (non in uso)` } : c)),
     { tipi: ["E", "U", "PG", "A", "P", "PAT"], cerca: t, selezionato: R.voce, vuota: t ? `— tutte le voci con «${t}» —` : "— tutte le voci —" });
 }
@@ -113,6 +114,15 @@ function campoCausale(ctx) {
     <select id="r-causale" data-cambia="causale">${opz("", "— tutte le causali —")}
       ${gruppi.map((g) => `<optgroup label="${esc(g)}">${elenco.filter((c) => c.tipologia === g).map((c) => opz(c.descr, `${c.codice} · ${c.descr}`)).join("")}</optgroup>`).join("")}
       ${altre.length ? `<optgroup label="Altre causali nei movimenti">${altre.map((c) => opz(c, c)).join("")}</optgroup>` : ""}</select>`;
+}
+
+/** Le sigle già usate nei movimenti, con quanti movimenti le hanno. */
+function campoSigla(ctx) {
+  const usate = sigleUsate(ctx.arch.movimenti());
+  if (R.sigla && !usate.some((s) => stessaSigla(s.sigla, R.sigla))) usate.push({ sigla: R.sigla, quanti: 0 });
+  return `<div><label class="campo" for="r-sigla">Sigla</label><select id="r-sigla" data-cambia="scegli" data-campo="sigla">
+    <option value="">${usate.length ? "— tutte —" : "— nessuna sigla usata finora —"}</option>
+    ${usate.map((s) => `<option value="${esc(s.sigla)}" ${R.sigla && stessaSigla(s.sigla, R.sigla) ? "selected" : ""}>${esc(s.sigla)} (${s.quanti})</option>`).join("")}</select></div>`;
 }
 
 function campoCassa(ctx, id, campo, nome) {
@@ -144,13 +154,14 @@ export function vista(ctx) {
     <label class="spunta-riga"><input type="checkbox" class="spunta-grande" id="r-ometti" data-cambia="ometti" ${R.ometti ? "checked" : ""}>
       <span><b>Ometti</b> <span class="hint">– ricerca inversa: trova tutti i movimenti <b>tranne</b> quelli che corrispondono ai campi di questo riquadro</span></span></label>
     ${campoCausale(ctx)}
-    ${sposta() ? "" : `<label class="campo" for="r-sigla">Sigla <span class="hint">(scriva la sigla o una parola, oppure scelga la voce dall'elenco)</span></label>
-    <div class="griglia voce"><input id="r-sigla" type="search" value="${esc(R.sigla)}" placeholder="es. FUN o funerali" data-input="sigla" autocomplete="off">
-      <select id="r-voce" data-cambia="voce" aria-label="Voce">${opzioniVoce(ctx)}</select></div>`}
-    <div class="griglia g2">
+    ${sposta() ? "" : `<label class="campo" for="r-voce">Voce</label>
+    <div class="griglia voce"><input id="r-cerca-voce" type="search" value="${esc(R.cercaVoce)}" placeholder="Cerca la voce, es. funerali" data-input="cercaVoce" aria-label="Cerca la voce" autocomplete="off">
+      <select id="r-voce" data-cambia="voce">${opzioniVoce(ctx)}</select></div>`}
+    <div class="griglia dettaglio">
       ${campoTesto("r-descr", "descr", "Che cos'è? (descrizione)", "es. bolletta marzo")}
-      ${sposta() ? "" : campoTesto("r-dettaglio", "dettaglio", "Dettaglio", "es. Rossi")}
+      ${campoSigla(ctx)}
     </div>
+    ${sposta() ? "" : campoTesto("r-dettaglio", "dettaglio", "Dettaglio", "es. Rossi")}
     <div class="griglia g4">
       ${campoTesto("r-importo", "importo", "Importo (€)", "0,00", 'inputmode="decimal"')}
       ${campoTesto("r-importo-a", "importoA", `fino a (€) <span class="hint">facoltativo</span>`, "0,00", 'inputmode="decimal"')}
@@ -166,12 +177,10 @@ const mostra = (ctx) => { $("#risultati").innerHTML = risultati(ctx); };
 
 export const input = {
   testo(el, ev, ctx) { R[el.dataset.campo] = el.value; mostra(ctx); },
-  sigla(el, ev, ctx) {
-    R.sigla = el.value;
-    // la sigla giusta sceglie da sola la voce; scrivendo altro, la voce scelta con la sigla si toglie
-    const c = contoPerSigla(contiCercabili(ctx), R.sigla);
-    if (c) { R.voce = c.codice; R.daSigla = true; }
-    else if (R.daSigla || (R.voce && !contieneVoce(ctx.arch.conti.get(R.voce), R.sigla))) { R.voce = ""; R.daSigla = false; }
+  cercaVoce(el, ev, ctx) {
+    R.cercaVoce = el.value;
+    // la voce scelta prima non contiene il testo nuovo: si torna a «tutte le voci con…»
+    if (R.voce && !contieneVoce(ctx.arch.conti.get(R.voce), R.cercaVoce)) R.voce = "";
     $("#r-voce").innerHTML = opzioniVoce(ctx);
     mostra(ctx);
   },
@@ -180,7 +189,7 @@ export const input = {
 export const cambia = {
   scegli(el, ev, ctx) { R[el.dataset.campo] = el.value; mostra(ctx); },
   causale(el, ev, ctx) { R.causale = el.value; mostra(ctx); },
-  voce(el, ev, ctx) { R.voce = el.value; R.daSigla = false; mostra(ctx); },
+  voce(el, ev, ctx) { R.voce = el.value; mostra(ctx); },
   periodo(el, ev, ctx) {
     R.periodo = el.value;
     ctx.aggiorna();   // compaiono o spariscono «Dal» e «Al»

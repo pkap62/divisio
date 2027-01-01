@@ -7,7 +7,7 @@ import { esc, eur, dataIt, dataPerAnno, oggiISO, opzioniConti, rendicontoInviato
 import { interpretaFrase, controllaPrimaDiConfermare } from "../dominio/dettato.js";
 import { motoreDettatura } from "../dati/dettatura.js";
 import { tabellaRighe } from "./elenco.js";
-import { contoPerSigla, pulisciSigla, problemaSigla } from "../dominio/sigle.js";
+import { pulisciSigla, sigleUsate, LUNGHEZZA_SIGLA } from "../dominio/sigle.js";
 import { causaleProposta, causaleDa, causaliPer, contoAmmesso, causalePerSpostamento, etichettaCausale } from "../dominio/causali.js";
 
 let F = null;   // stato del modulo in compilazione
@@ -29,7 +29,7 @@ const tipoCausali = () => (F.modo === "pd" ? "pd" : F.tipo);
 
 function nuovo(ctx, tipo = "entrata", tieni = {}) {
   const cs = casse(ctx.arch);
-  const f = { modo: "semplice", tipo, data: dataPerAnno(ctx.anno), importo: "", descr: "", causaleToccata: false, voci: [vuotaVoce()], causale: "",
+  const f = { modo: "semplice", tipo, data: dataPerAnno(ctx.anno), importo: "", descr: "", sigla: "", causaleToccata: false, voci: [vuotaVoce()], causale: "",
     cassa: cs[0]?.codice ?? "", da: cs[0]?.codice ?? "", verso: (cs[1] ?? cs[0])?.codice ?? "",
     righe: [rigaVuota(), rigaVuota()], id: null, ...tieni };
   if (tipo === "spostamento" && conCausale(ctx.arch) && !f.causaleToccata) f.causale = causalePerSpostamento(f.da, f.verso);
@@ -39,7 +39,7 @@ function nuovo(ctx, tipo = "entrata", tieni = {}) {
 function daMovimento(m) {
   const a = analizza(m);
   const causale = m.causale ?? "";
-  const base = { id: m.id, data: m.data, descr: m.descr, causale, causaleToccata: Boolean(causale), voci: [vuotaVoce()], righe: [rigaVuota(), rigaVuota()] };
+  const base = { id: m.id, data: m.data, descr: m.descr, sigla: m.sigla ?? "", causale, causaleToccata: Boolean(causale), voci: [vuotaVoce()], righe: [rigaVuota(), rigaVuota()] };
   // Entrata/uscita semplice: una sola cassa che riceve (o dà) e tutte le voci dall'altra parte, anche più di una.
   // Il tipo si ricava dalle righe: così anche i movimenti caricati da UNIO o scritti in partita doppia tornano nella modalità semplice.
   const entra = a.tipo === "entrata";
@@ -74,6 +74,8 @@ function candidato(ctx) {
   const r = candidatoSenzaCausale(ctx);
   // la causale si salva solo se è accesa in Impostazioni (se è spenta, quella che c'era resta com'è)
   if (conCausale(ctx.arch)) r.mov.causale = F.causale.trim();
+  const sigla = pulisciSigla(F.sigla);
+  if (sigla || F.id) r.mov.sigla = sigla;   // correggendo un movimento la sigla si può anche togliere
   return r;
 }
 
@@ -162,6 +164,12 @@ const notaCopia = () => (F.copiaDa && !F.id
 const notaFattura = (ctx) => (F.id && ctx.arch.movimento(F.id)?.fattura
   ? `<div class="nota">Questo movimento viene da una fattura saldata (pagina Scadenzario). Si può correggere qui; per annullare il pagamento, nella pagina Scadenzario clicchi il pulsante verde «Saldata».</div>` : "");
 
+/** Campo "Sigla": etichetta facoltativa del movimento; scrivendo si propongono quelle già usate. */
+const campoSigla = (ctx, id) => `<div><label class="campo" for="${id}">Sigla <span class="hint">(facoltativa)</span></label>
+  <input id="${id}" type="text" class="sigla" value="${esc(F.sigla)}" data-input="sigla" list="sigle-usate" maxlength="${LUNGHEZZA_SIGLA}" placeholder="es. TETTO" autocomplete="off"
+    title="Un'etichetta breve per ritrovare insieme questi movimenti, anche di voci diverse, nella pagina Ricerche">
+  <datalist id="sigle-usate">${sigleUsate(ctx.arch.movimenti()).map((s) => `<option value="${esc(s.sigla)}"></option>`).join("")}</datalist></div>`;
+
 function intestazione(titolo, testoBottone, azioneBottone) {
   return `<div class="riga"><h2 class="spazio">${titolo}</h2>
     <button class="btn sec piccolo" data-azione="${azioneBottone}">${testoBottone}</button></div>`;
@@ -172,10 +180,9 @@ function righeVoci(ctx) {
   const piu = F.voci.length > 1;
   return `<div class="righe-voci${piu ? " piu" : ""}">${F.voci.map((v, i) => `<div class="riga-voce">
       ${piu ? `<div class="riga"><b class="spazio">Riga ${i + 1}</b><button class="btn pericolo piccolo" data-azione="togliVoce" data-i="${i}" aria-label="Togli la riga ${i + 1}">✕ Togli</button></div>` : ""}
-      <label class="campo" for="f-sigla-${i}">Sigla <span class="hint">(scriva la sigla o una parola, oppure scelga la voce dall'elenco)</span></label>
-      <div class="griglia voce"><input id="f-sigla-${i}" type="search" placeholder="es. FUN o funerali" value="${esc(v.cerca)}" data-input="cerca" data-i="${i}" autocomplete="off">
-        <select id="f-voce-${i}" class="${i === 0 ? daControllare("voce").trim() : ""}" data-cambia="voce" data-i="${i}" aria-label="Voce della riga ${i + 1}">${opzioniVoce(ctx, i)}</select></div>
-      <div id="f-esito-${i}">${esitoSigla(ctx, i)}</div>
+      <label class="campo" for="f-voce-${i}">Voce</label>
+      <div class="griglia voce"><input type="search" placeholder="Cerca la voce, es. funerali" value="${esc(v.cerca)}" data-input="cerca" data-i="${i}" aria-label="Cerca la voce della riga ${i + 1}">
+        <select id="f-voce-${i}" class="${i === 0 ? daControllare("voce").trim() : ""}" data-cambia="voce" data-i="${i}">${opzioniVoce(ctx, i)}</select></div>
       <div class="griglia dettaglio">
         <div><label class="campo" for="f-nota-${i}">Dettaglio (facoltativo)</label><input id="f-nota-${i}" type="text" value="${esc(v.nota)}" data-input="nota" data-i="${i}"
           placeholder="${F.tipo === "entrata" ? "es. esequie di Mario Rossi" : "es. fattura n. 12"}"></div>
@@ -183,18 +190,6 @@ function righeVoci(ctx) {
       </div></div>`).join("")}</div>
     <div class="riga riga-totale"><button class="btn sec piccolo" data-azione="aggiungiVoce">+ Aggiungi riga</button>
       <span class="spazio"></span>${piu ? `<span>Totale <b id="f-totale"></b></span>` : ""}</div>`;
-}
-
-/** Sotto il campo «Sigla»: la sigla della voce scelta (o come darle una sigla), o perché la sigla scritta qui non si può usare. */
-function esitoSigla(ctx, i) {
-  const v = F.voci[i], c = contoPerSigla(ctx.arch.contiAttivi(), v.cerca);
-  if (c && c.codice !== v.voce && !v.voce) {
-    return `<p class="hint">«${esc(c.sigla)}» è la sigla di «${esc(c.nome)}» (${c.codice}), che qui non si può scegliere: ${escludiVoce(c.codice) ? `non è una voce di ${F.tipo}` : "non è tra le voci della causale scelta"}.</p>`;
-  }
-  if (!v.voce) return "";
-  const sigla = ctx.arch.conti.get(v.voce)?.sigla;
-  return `<p class="hint">${sigla ? `Sigla di questa voce: <b>${esc(sigla)}</b>` : "Questa voce non ha ancora una sigla"} ·
-    <a href="#" data-azione="daiSigla" data-i="${i}">${sigla ? "cambia" : "dai una sigla"}</a></p>`;
 }
 
 function vistaSemplice(ctx) {
@@ -216,9 +211,10 @@ function vistaSemplice(ctx) {
       ${sp ? `<div><label class="campo" for="f-importo">Importo (€)</label><input id="f-importo" type="text" class="importo" inputmode="decimal" placeholder="0,00" value="${esc(F.importo)}" data-input="importo"></div>` : ""}
     </div>
     ${campoCausale(ctx, "f-causale")}
-    <label class="campo" for="f-descr">${sp ? "Descrizione" : "Che cos'è? Lo scriva con parole sue"}</label>
+    <div class="griglia dettaglio"><div><label class="campo" for="f-descr">${sp ? "Descrizione" : "Che cos'è? Lo scriva con parole sue"}</label>
     <input id="f-descr" type="text" class="${daControllare("descr").trim()}" value="${esc(F.descr)}" data-input="descr"
-      placeholder="${F.tipo === "entrata" ? "es. offerte funerali di novembre" : F.tipo === "uscita" ? "es. bolletta luce di marzo" : "es. versamento contanti in banca"}">
+      placeholder="${F.tipo === "entrata" ? "es. offerte funerali di novembre" : F.tipo === "uscita" ? "es. bolletta luce di marzo" : "es. versamento contanti in banca"}"></div>
+    ${campoSigla(ctx, "f-sigla")}</div>
     ${sp ? `
       <label class="campo">Da dove escono i soldi</label>${bottoniCasse(ctx, F.da, "da")}
       <label class="campo">Dove arrivano</label>${bottoniCasse(ctx, F.verso, "verso")}` : `
@@ -241,6 +237,7 @@ function vistaPD(ctx) {
     <div class="griglia g2">
       <div><label class="campo" for="p-data">Data</label><input id="p-data" type="date" value="${F.data}" data-input="data"></div>
       <div><label class="campo" for="p-descr">Descrizione</label><input id="p-descr" type="text" value="${esc(F.descr)}" data-input="descr" placeholder="es. giroconto di fine anno"></div>
+      ${campoSigla(ctx, "p-sigla")}
     </div>
     <div class="scorri"><table class="pd"><tr><th>Conto</th><th class="n">Dare</th><th class="n">Avere</th><th></th></tr>
       ${F.righe.map((r, i) => `<tr>
@@ -380,40 +377,17 @@ export const input = {
   importo(el, ev, ctx) { F.importo = el.value; aggiornaAnteprima(ctx); },
   importoVoce(el, ev, ctx) { F.voci[el.dataset.i].importo = el.value; if (el.dataset.i === "0") controllato("importo", el); aggiornaAnteprima(ctx); },
   nota(el, ev, ctx) { F.voci[el.dataset.i].nota = el.value; aggiornaAnteprima(ctx); },
+  sigla(el) { F.sigla = el.value; },
   descr(el, ev, ctx) { F.descr = el.value; controllato("descr", el); aggiornaAnteprima(ctx); },
-  cerca(el, ev, ctx) {
-    const i = Number(el.dataset.i), v = F.voci[i], prima = v.voce;
-    v.cerca = el.value;
-    // scritta una sigla, la voce si sceglie da sola; se poi si continua a scrivere e non è più quella sigla, la scelta si toglie
-    const c = contoPerSigla(ctx.arch.contiAttivi(), v.cerca);
-    const causaleLibera = i === 0 && !F.causaleToccata;   // causale proposta da Divisio: segue la voce
-    if (c && !escludiVoce(c.codice) && (causaleLibera || contoAmmesso(causaleScelta(ctx), c.codice))) { v.voce = c.codice; v.daSigla = true; }
-    else if (v.daSigla) { v.voce = ""; v.daSigla = false; }
-    if (v.voce !== prima) {
-      if (i === 0) controllato("voce", $("#f-voce-0"));
-      if (proponiCausale(ctx)) {
-        ctx.aggiorna();   // la causale cambia l'elenco delle voci
-        const campo = $(`#f-sigla-${i}`);
-        campo.focus({ preventScroll: true });
-        campo.setSelectionRange(campo.value.length, campo.value.length);
-        return;
-      }
-    }
-    $(`#f-voce-${i}`).innerHTML = opzioniVoce(ctx, i);
-    $(`#f-esito-${i}`).innerHTML = esitoSigla(ctx, i);
-    aggiornaAnteprima(ctx);
-  },
+  cerca(el, ev, ctx) { const i = Number(el.dataset.i); F.voci[i].cerca = el.value; $(`#f-voce-${i}`).innerHTML = opzioniVoce(ctx, i); },
   pdDare(el, ev, ctx) { F.righe[el.dataset.i].dare = el.value; aggiornaAnteprima(ctx); },
   pdAvere(el, ev, ctx) { F.righe[el.dataset.i].avere = el.value; aggiornaAnteprima(ctx); },
 };
 
 export const cambia = {
   voce(el, ev, ctx) {
-    const i = Number(el.dataset.i);
-    F.voci[i].voce = el.value;
-    F.voci[i].daSigla = false;
-    if (i === 0) controllato("voce", el);
-    $(`#f-esito-${i}`).innerHTML = esitoSigla(ctx, i);
+    F.voci[el.dataset.i].voce = el.value;
+    if (el.dataset.i === "0") controllato("voce", el);
     // causale proposta dalla voce: si ridisegna, così l'elenco delle voci mostra quelle della causale
     if (proponiCausale(ctx)) ctx.aggiorna(); else aggiornaAnteprima(ctx);
   },
@@ -456,20 +430,6 @@ export const azioni = {
     F.voci.push({ ...vuotaVoce(), voce: ultima?.voce ?? "", cerca: ultima?.cerca ?? "" });
     ctx.aggiorna();
     document.getElementById(`f-nota-${F.voci.length - 1}`)?.focus();
-  },
-  /** Dà (o cambia, o toglie) la sigla della voce scelta. */
-  async daiSigla(el, ev, ctx) {
-    const c = ctx.arch.conti.get(F.voci[Number(el.dataset.i)].voce);
-    if (!c) return;
-    const scritta = prompt(`Sigla per «${c.nome}» (${c.codice}), es. FUN:\n(per toglierla lasci vuoto)`, c.sigla ?? "");
-    if (scritta === null) return;
-    const problema = problemaSigla(ctx.arch.conti.values(), c.codice, scritta);
-    if (problema) { toast(problema); return; }
-    const sigla = pulisciSigla(scritta);
-    if (sigla === (c.sigla ?? "")) return;
-    await ctx.arch.salvaConto({ codice: c.codice, sigla });
-    toast(sigla ? `Sigla ${sigla} salvata ✓` : "Sigla tolta ✓");
-    ctx.aggiorna();
   },
   togliVoce(el, ev, ctx) { F.voci.splice(Number(el.dataset.i), 1); if (!F.voci.length) F.voci.push(vuotaVoce()); ctx.aggiorna(); },
   cassa(el, ev, ctx) { F.cassa = el.dataset.v; controllato("cassa"); ctx.aggiorna(); },
@@ -519,8 +479,8 @@ export const azioni = {
     // se le righe scritte sono un'entrata, un'uscita o uno spostamento, passano nella modalità semplice; altrimenti si riparte da capo
     const righe = F.righe.filter((r) => r.conto && (r.dare || r.avere))
       .map((r) => ({ conto: r.conto, dare: parseEuro(r.dare) || 0, avere: parseEuro(r.avere) || 0, ...(r.nota ? { nota: r.nota } : {}) }));
-    const conv = righe.length >= 2 ? daMovimento({ id: F.id, data: F.data, descr: F.descr, causale: F.causale, tipo: "pd", righe }) : null;
-    F = conv && conv.modo === "semplice" ? conv : nuovo(ctx, "entrata", { data: F.data, descr: F.descr, id: F.id, causale: F.causale, causaleToccata: Boolean(F.causale) });
+    const conv = righe.length >= 2 ? daMovimento({ id: F.id, data: F.data, descr: F.descr, sigla: F.sigla, causale: F.causale, tipo: "pd", righe }) : null;
+    F = conv && conv.modo === "semplice" ? conv : nuovo(ctx, "entrata", { data: F.data, descr: F.descr, sigla: F.sigla, id: F.id, causale: F.causale, causaleToccata: Boolean(F.causale) });
     ctx.aggiorna();
   },
   pdAggiungi(el, ev, ctx) { F.righe.push(rigaVuota()); ctx.aggiorna(); },

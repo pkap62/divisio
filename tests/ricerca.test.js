@@ -1,6 +1,6 @@
 import { test, uguale, vero } from "./mini.js";
 import { cercaMovimenti, totaliRicerca, perCSV, importoCercato, haCriteri, haContenuto } from "../js/dominio/ricerca.js";
-import { contoPerSigla, pulisciSigla, problemaSigla } from "../js/dominio/sigle.js";
+import { pulisciSigla, stessaSigla, sigleUsate } from "../js/dominio/sigle.js";
 import { scritturaSemplice, scritturaPiuVoci } from "../js/dominio/scritture.js";
 import { entrateUsciteCSV } from "../js/dominio/csv.js";
 
@@ -14,7 +14,7 @@ const M = [
   { id: "apertura-2026", data: "2026-01-01", descr: "Saldi di apertura", tipo: "apertura", righe: [{ conto: CASSA, dare: 100, avere: 0 }, { conto: "PAT-01-01", dare: 0, avere: 100 }] },
   { id: "tolto", eliminato: true, data: "2026-03-07", descr: "Funerale tolto", tipo: "entrata", righe: scritturaSemplice({ tipo: "entrata", importo: 1, voce: FUNERALI, cassa: CASSA }) },
 ];
-const F = (x = {}) => ({ tipo: "", da: "", a: "", ometti: false, causale: "", voci: null, descr: "", dettaglio: "", importo: null, cassa: "", daCassa: "", versoCassa: "", ...x });
+const F = (x = {}) => ({ tipo: "", da: "", a: "", ometti: false, causale: "", sigla: "", voci: null, descr: "", dettaglio: "", importo: null, cassa: "", daCassa: "", versoCassa: "", ...x });
 const cerca = (x) => cercaMovimenti(M, F(x)).map((m) => m.id);
 
 test("ricerca: voce in tutti gli anni, anche nei movimenti con più righe", () => {
@@ -70,7 +70,7 @@ test("ricerca: i totali contano solo le righe cercate", () => {
   uguale(totaliRicerca(cercaMovimenti(M, tutti), tutti), { entrate: 25000, uscite: 15050, spostati: 30000, senzaCassa: 0, parziali: 0 });
   const senza = F({ voci: [LUCE], ometti: true });
   uguale(totaliRicerca(cercaMovimenti(M, senza), senza).entrate, 35000, "con Ometti i movimenti contano interi");
-  vero(entrateUsciteCSV(perCSV(lista, f), (c) => c).trim().endsWith(";150,00;0,00;"), "il CSV ha lo stesso totale");
+  vero(entrateUsciteCSV(perCSV(lista, f), (c) => c).trim().endsWith(";150,00;0,00;;"), "il CSV ha lo stesso totale");
 });
 
 test("ricerca: campi vuoti", () => {
@@ -79,14 +79,16 @@ test("ricerca: campi vuoti", () => {
   vero(haContenuto(F({ voci: [] })));
 });
 
-test("sigle: richiamano la voce, senza badare a maiuscole e accenti", () => {
-  const conti = [{ codice: FUNERALI, nome: "Funerali", sigla: "FUN" }, { codice: LUCE, nome: "Luce", sigla: "LUCE" }, { codice: ORDINARIE, nome: "Offerte" }];
-  uguale(contoPerSigla(conti, " fun ")?.codice, FUNERALI);
-  uguale(contoPerSigla(conti, "fu"), null, "solo la sigla intera");
-  uguale(contoPerSigla(conti, ""), null, "le voci senza sigla non si richiamano con il campo vuoto");
-  uguale(pulisciSigla(" fu n "), "FUN");
-  uguale(problemaSigla(conti, FUNERALI, "fun"), "", "la sua stessa sigla va bene");
-  uguale(problemaSigla(conti, FUNERALI, ""), "", "vuota: si toglie");
-  vero(problemaSigla(conti, ORDINARIE, "Fun").includes("già di «Funerali»"));
-  vero(problemaSigla(conti, ORDINARIE, "A-B") && problemaSigla(conti, ORDINARIE, "TROPPOLUNGA1"));
+test("sigle: etichetta dei movimenti, anche di voci diverse", () => {
+  const con = (id, sigla) => ({ ...M.find((m) => m.id === id), sigla });
+  const lista = [con("luce", "TETTO"), con("misto", "tetto"), con("f25", "Caritá"), con("sposta", ""), con("tolto", "VECCHIA")];
+  const ids = (x) => cercaMovimenti(lista, F(x)).map((m) => m.id);
+  uguale(ids({ sigla: "tetto" }), ["luce", "misto"]);
+  uguale(ids({ sigla: "TETTO", ometti: true }), ["f25", "sposta"]);
+  uguale(ids({ sigla: "TET" }), [], "solo la sigla intera");
+  vero(haContenuto(F({ sigla: "TETTO" })));
+  uguale(sigleUsate(lista), [{ sigla: "CARITÁ", quanti: 1 }, { sigla: "TETTO", quanti: 2 }], "senza movimenti eliminati né sigle vuote");
+  uguale(pulisciSigla("  tetto   2026 "), "TETTO 2026");
+  uguale(pulisciSigla("a".repeat(30)).length, 20);
+  vero(stessaSigla("carita", "CARITÀ") && !stessaSigla("TETTO", "TETTO 2026"));
 });

@@ -8,6 +8,12 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.20.1 – Sigla: un'etichetta sui singoli movimenti**
+- In Registra (anche in partita doppia) c'è il campo facoltativo **Sigla** (es. TETTO), per ritrovare insieme movimenti di voci diverse; propone le sigle già usate. La voce si sceglie come prima: il campo è tornato a chiamarsi «Voce».
+  Sta nel movimento (`m.sigla`, `js/dominio/sigle.js`), non tocca conti né Rendiconto. Si vede accanto alla descrizione, si cerca in Ricerche (elenco delle sigle usate, anche con «Ometti») e in Movimenti.
+- CSV: nuova ultima colonna «Sigla», riletta da «Carica movimenti salvati». I CSV scaricati prima si caricano come sempre.
+- Le sigle date alle voci nella 0.20.0 (nel Piano dei conti) non ci sono più: se qualcuna era stata data, viene ignorata.
+
 **0.20.0 – Ricerche, sigle delle voci, due anni indietro**
 - Nuova pagina **Ricerche** (tra Movimenti e Scadenzario): si cerca in tutti gli anni con gli stessi campi di Registra (tipo, data, causale se accesa, sigla o voce, descrizione, dettaglio, importo, cassa o banca; per «Sposta soldi» da dove e verso dove).
   I campi riempiti devono valere tutti insieme. Totali e CSV: se si cerca una voce o un dettaglio, dei movimenti con più righe conta solo la parte cercata. I saldi di apertura non si cercano.

@@ -2,12 +2,13 @@
 //
 // I criteri hanno due parti:
 //  - dove cercare: tipo ("" | "entrata" | "uscita" | "spostamento") e date (da, a; vuote = tutti gli anni);
-//  - che cosa cercare: causale, voci, descr, dettaglio, importo (min, max), cassa, daCassa, versoCassa.
+//  - che cosa cercare: causale, sigla, voci, descr, dettaglio, importo (min, max), cassa, daCassa, versoCassa.
 // Devono valere tutti insieme. ometti (come in FileMaker): si tengono i movimenti che NON corrispondono a "che cosa cercare",
 // restando nel tipo e nelle date scelte. I saldi di apertura non si cercano: non vengono da Registra.
 
 import { analizza } from "./scritture.js";
 import { causaleDa } from "./causali.js";
+import { stessaSigla } from "./sigle.js";
 
 const semplice = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 /** Tutte le parole cercate sono nel testo (in qualunque ordine, anche solo una parte della parola). */
@@ -21,7 +22,7 @@ function stessaCausale(a, b) {
 }
 
 /** C'è almeno un criterio in "che cosa cercare"? (voci: elenco di codici; un elenco vuoto è un criterio che non trova niente) */
-export const haContenuto = (f) => Boolean(f.causale || f.voci || pieno(f.descr) || pieno(f.dettaglio) || f.importo || f.cassa || f.daCassa || f.versoCassa);
+export const haContenuto = (f) => Boolean(f.causale || pieno(f.sigla) || f.voci || pieno(f.descr) || pieno(f.dettaglio) || f.importo || f.cassa || f.daCassa || f.versoCassa);
 
 /** C'è almeno un criterio, di qualunque genere? */
 export const haCriteri = (f) => Boolean(f.tipo || f.da || f.a || haContenuto(f));
@@ -33,6 +34,7 @@ function righeTrovate(voci, f) {
 
 function corrisponde(m, a, f) {
   if (f.causale && !stessaCausale(m.causale, f.causale)) return false;
+  if (pieno(f.sigla) && !stessaSigla(m.sigla, f.sigla)) return false;
   if (pieno(f.descr) && !contieneParole(m.descr, f.descr)) return false;
   if (f.cassa && !a.casse.some((r) => r.conto === f.cassa)) return false;
   if (f.daCassa && !a.casse.some((r) => r.conto === f.daCassa && r.avere)) return false;
