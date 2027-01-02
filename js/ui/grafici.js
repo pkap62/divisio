@@ -1,8 +1,8 @@
 // Pagina "Grafici": le entrate e le uscite della parrocchia disegnate, e il confronto delle stesse voci con un altro anno.
 // I calcoli sono in dominio/grafici.js, il disegno in disegni.js.
 
-import { MESI, sceltePeriodoGrafici, periodoGrafici, mesiDel, totaliPeriodo, perMese, confrontoVoci, percentuale, saldoFineMese, perAnno, perSigla } from "../dominio/grafici.js";
-import { voce, gruppo, tipoDi } from "../dominio/piano.js";
+import { MESI, sceltePeriodoGrafici, periodoGrafici, mesiDel, totaliPeriodo, perMese, confrontoVoci, CASSA, percentuale, saldoFineMese, perAnno, perSigla } from "../dominio/grafici.js";
+import { voce, gruppo, tipoDi, casseInOrdine } from "../dominio/piano.js";
 import { esc, dataIt, oggiISO, $ } from "./util.js";
 import { colonne, linee, barre, tabella, euroSegno, attivaSuggerimenti } from "./disegni.js";
 
@@ -14,8 +14,16 @@ let G = { periodo: null, confronta: null, tipo: "U", livello: "singole", ordine:
 export function prepara() { G = { ...G, periodo: null, confronta: null, tutte: false }; }
 
 const LIVELLI = [["singole", "singole voci (come in Registra)"], ["voci", "voci del Rendiconto"], ["gruppi", "gruppi del Rendiconto"]];
-const nomeCodice = (arch, k) => (k.length === 3 ? gruppo(k)?.nome : k.length === 6 ? voce(k)?.nome : arch.nomeConto(k)) ?? k;
-const nomeCosa = (arch, k) => (k === "E" ? "Tutte le entrate" : k === "U" ? "Tutte le uscite" : nomeCodice(arch, k));
+/** Con una banca sola «tutte le banche insieme» e «una per una» sarebbero uguali: si propone solo la prima. */
+const perDove = (arch) => (casseInOrdine(arch.conti.values()).filter((c) => !c.eliminato && c.codice !== CASSA).length > 1
+  ? [["casseBanche", "cassa e banche, in tutto"], ["casse", "cassa e banche, una per una"]] : [["casseBanche", "cassa e banca"]]);
+const eDove = (livello) => livello.startsWith("casse");
+const nomeDove = (arch, k) => (k === "" ? "Senza cassa né banca" : k === "banche" ? "Banche" : arch.nomeConto(k));
+const nomeCodice = (arch, k) => (k[1] === "@" ? nomeDove(arch, k.slice(2)) : k.length === 3 ? gruppo(k)?.nome : k.length === 6 ? voce(k)?.nome : arch.nomeConto(k)) ?? k;
+const nomeCosa = (arch, k) => (k === "E" ? "Tutte le entrate" : k === "U" ? "Tutte le uscite" : k[1] === "@" ? `${k[0] === "E" ? "Entrate" : "Uscite"} – ${nomeDove(arch, k.slice(2))}` : nomeCodice(arch, k));
+/** Il codice da scrivere accanto al nome: per «Banche» e «Senza cassa né banca» non c'è. */
+const codiceDi = (k) => (k[1] === "@" ? (k.endsWith("@banche") ? "" : k.slice(2)) : k);
+const conCodice = (nome, k) => (codiceDi(k) ? `${nome} (${codiceDi(k)})` : nome);
 const colore = (tipo) => (tipo === "E" ? "entrate" : "uscite");
 
 /** Tutto quello che serve ai grafici, con le scelte fatte in alto. */
@@ -68,20 +76,22 @@ function cardMesi(S) {
 
 function cardConfronto(S) {
   const voci = confrontoVoci(S.movimenti, { tipo: G.tipo, livello: G.livello, ora: S.ora, prima: S.prima, ordine: G.ordine });
+  const dove = eDove(G.livello), livelli = [...LIVELLI, ...perDove(S.arch)];
   const viste = G.tutte ? voci : voci.slice(0, QUANTE), cosa = colore(G.tipo);
   const serie = [{ nome: String(S.anno), classe: cosa }, ...(S.prima ? [{ nome: String(S.confronta), classe: "prima" }] : [])];
   const scelta = (v, n) => `<button type="button" class="${G.tipo === v ? `on ${v === "E" ? "entrata" : "uscita"}` : ""}" aria-pressed="${G.tipo === v}" data-azione="tipo" data-v="${v}">${n}</button>`;
   const opz = (elenco, scelto) => elenco.map(([v, n]) => `<option value="${v}" ${v === scelto ? "selected" : ""}>${n}</option>`).join("");
-  return `<div class="card modulo" id="g-voci"><h3>${G.tipo === "E" ? "Entrate" : "Uscite"}: ${S.prima ? `le stesse voci nel ${S.anno} e nel ${S.confronta}` : `le voci del ${S.anno}`}</h3>
+  return `<div class="card modulo" id="g-voci"><h3>${G.tipo === "E" ? "Entrate" : "Uscite"}: ${dove ? `cassa e banche nel ${S.anno}${S.prima ? ` e nel ${S.confronta}` : ""}` : S.prima ? `le stesse voci nel ${S.anno} e nel ${S.confronta}` : `le voci del ${S.anno}`}</h3>
     <div class="solo-schermo"><div class="scelta">${scelta("E", "+ Entrate")}${scelta("U", "− Uscite")}</div>
-    <div class="griglia g2"><div><label class="campo" for="g-livello">Mostra</label><select id="g-livello" data-cambia="scegli" data-campo="livello">${opz(LIVELLI, G.livello)}</select></div>
+    <div class="griglia g2"><div><label class="campo" for="g-livello">Mostra</label><select id="g-livello" data-cambia="scegli" data-campo="livello">${opz(livelli, G.livello)}</select></div>
       ${S.prima ? `<div><label class="campo" for="g-ordine">In ordine</label><select id="g-ordine" data-cambia="scegli" data-campo="ordine">${opz([["importo", "dalle più grandi"], ["differenza", "da quelle cambiate di più"]], G.ordine)}</select></div>` : ""}</div></div>
-    ${voci.length ? `${barre({ serie, azione: "mesiDi", suggerimentoAzione: "Vedi questa voce mese per mese",
-      righe: viste.map((v) => ({ codice: v.codice, nome: nomeCodice(S.arch, v.codice), sotto: v.codice, valori: S.prima ? [v.ora, v.prima] : [v.ora], ...(S.prima ? { nota: variazione(v.ora, v.prima) } : {}) })) })}
+    ${voci.length ? `${barre({ serie, azione: "mesiDi", suggerimentoAzione: `Vedi ${dove ? "questa riga" : "questa voce"} mese per mese`,
+      righe: viste.map((v) => ({ codice: v.codice, nome: nomeCodice(S.arch, v.codice), sotto: codiceDi(v.codice), valori: S.prima ? [v.ora, v.prima] : [v.ora], ...(S.prima ? { nota: variazione(v.ora, v.prima) } : {}) })) })}
       ${voci.length > QUANTE ? `<div class="riga-bottoni stretta"><button class="btn sec piccolo" data-azione="tutte">${G.tutte ? `Mostra solo le prime ${QUANTE}` : `Mostra tutte le ${voci.length} voci`}</button></div>` : ""}
-      <p class="hint solo-schermo">Premendo il nome di una voce la si vede mese per mese, qui sotto.</p>
-      ${tabella("g-voci", ["Voce", String(S.anno), ...(S.prima ? [String(S.confronta), "Differenza"] : [])],
-        [...voci.map((v) => ({ celle: [`${nomeCodice(S.arch, v.codice)} (${v.codice})`, v.ora, ...(S.prima ? [v.prima, v.differenza] : [])] })),
+      <p class="hint solo-schermo">${dove ? "Premendo il nome si vede mese per mese, qui sotto." : "Premendo il nome di una voce la si vede mese per mese, qui sotto."}</p>
+      ${dove ? `<p class="hint">Conta dove sono entrati o da dove sono usciti i soldi; gli spostamenti fra cassa e banca non contano.${G.livello === "casseBanche" ? " «Banche» sono tutti i conti tranne la cassa contanti, compresi PayPal e simili." : ""}</p>` : ""}
+      ${tabella("g-voci", [dove ? "Cassa o banca" : "Voce", String(S.anno), ...(S.prima ? [String(S.confronta), "Differenza"] : [])],
+        [...voci.map((v) => ({ celle: [conCodice(nomeCodice(S.arch, v.codice), v.codice), v.ora, ...(S.prima ? [v.prima, v.differenza] : [])] })),
           { totale: true, celle: ["Totale", S.T[cosa], ...(S.prima ? [S.P[cosa], S.T[cosa] - S.P[cosa]] : [])] }])}`
       : `<p class="hint">Nessuna ${G.tipo === "E" ? "entrata" : "uscita"} in questo periodo.</p>`}</div>`;
 }
@@ -90,14 +100,14 @@ function cardConfronto(S) {
 function opzioniCosa(S) {
   const una = (k, n) => `<option value="${k}" ${k === G.cosa ? "selected" : ""}>${esc(n)}</option>`;
   const di = (livello) => ["E", "U"].flatMap((tipo) => confrontoVoci(S.movimenti, { tipo, livello, ora: S.ora, prima: S.prima }).map((v) => v.codice)).sort();
-  const gruppi = [["Singole voci", di("singole")], ["Voci del Rendiconto", di("voci")], ["Gruppi del Rendiconto", di("gruppi")]];
+  const gruppi = [["Cassa e banche", [...new Set(perDove(S.arch).flatMap(([livello]) => di(livello)))].sort()], ["Singole voci", di("singole")], ["Voci del Rendiconto", di("voci")], ["Gruppi del Rendiconto", di("gruppi")]];
   const assente = G.cosa.length > 1 && !gruppi.some(([, e]) => e.includes(G.cosa));   // scelta prima, con un altro periodo
-  return una("E", nomeCosa(S.arch, "E")) + una("U", nomeCosa(S.arch, "U")) + (assente ? una(G.cosa, `${nomeCodice(S.arch, G.cosa)} (${G.cosa})`) : "")
-    + gruppi.filter(([, e]) => e.length).map(([n, e]) => `<optgroup label="${n}">${e.map((k) => una(k, `${nomeCodice(S.arch, k)} (${k})`)).join("")}</optgroup>`).join("");
+  return una("E", nomeCosa(S.arch, "E")) + una("U", nomeCosa(S.arch, "U")) + (assente ? una(G.cosa, conCodice(nomeCosa(S.arch, G.cosa), G.cosa)) : "")
+    + gruppi.filter(([, e]) => e.length).map(([n, e]) => `<optgroup label="${n}">${e.map((k) => una(k, conCodice(nomeCosa(S.arch, k), k))).join("")}</optgroup>`).join("");
 }
 
 function cardVoceMesi(S) {
-  const categorie = categorieMesi(S.ora), nome = nomeCosa(S.arch, G.cosa), classe = colore(G.cosa.length > 1 ? tipoDi(G.cosa) : G.cosa);
+  const categorie = categorieMesi(S.ora), nome = nomeCosa(S.arch, G.cosa), classe = colore(G.cosa.length === 1 || G.cosa[1] === "@" ? G.cosa[0] : tipoDi(G.cosa));
   const ora = perMese(S.movimenti, S.ora, G.cosa), prima = S.prima && perMese(S.movimenti, S.prima, G.cosa);
   const serie = [{ nome: String(S.anno), classe, valori: ora }, ...(prima ? [{ nome: String(S.confronta), classe: "prima", valori: prima }] : [])];
   const somma = (v) => v.reduce((s, x) => s + x, 0);

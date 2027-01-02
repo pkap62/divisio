@@ -14,6 +14,33 @@ const due = (n) => String(n).padStart(2, "0");
 const peso = (r) => (tipoDi(r.conto) === "U" ? r.dare - r.avere : r.avere - r.dare);
 const nelPeriodo = (movimenti, p) => movimenti.filter((m) => !m.eliminato && m.data >= p.da && m.data <= p.a);
 
+/** La cassa contanti ha sempre questo codice; gli altri conti di A02-01 sono banche (o PayPal e simili). */
+export const CASSA = "A02-01-01";
+
+/**
+ * Da quale cassa o banca passa una riga di entrata o di uscita: [[conto, importo]], con conto "" se nel movimento non ci sono.
+ * Con più casse nello stesso movimento l'importo si divide fra quelle dove i soldi vanno nello stesso verso, in proporzione.
+ */
+function doveEPassata(m, r) {
+  const importo = peso(r), verso = Math.sign(r.avere - r.dare), casse = new Map();
+  for (const x of m.righe) if (isCassaBanca(x.conto)) casse.set(x.conto, (casse.get(x.conto) ?? 0) + x.dare - x.avere);
+  const mosse = [...casse].filter(([, v]) => v), giuste = mosse.filter(([, v]) => Math.sign(v) === verso);
+  const fra = giuste.length ? giuste : mosse;
+  if (!fra.length) return [[casse.size === 1 ? [...casse.keys()][0] : "", importo]];
+  const totale = fra.reduce((s, [, v]) => s + Math.abs(v), 0);
+  let somma = 0, dato = 0;
+  return fra.map(([conto, v]) => {   // arrotondando la somma progressiva non si perde nessun centesimo
+    somma += Math.abs(v);
+    const parte = Math.round((importo * somma) / totale) - dato;
+    dato += parte;
+    return [conto, parte];
+  });
+}
+
+/** Codici per cassa e banche: "U@A02-01-02" (uscite di quella banca), "U@banche" (di tutte le banche), "U@" (senza cassa né banca). */
+const DOVE = { casseBanche: (c) => (c && c !== CASSA ? "banche" : c), casse: (c) => c };
+const parti = (m, r, livello) => (DOVE[livello] ? doveEPassata(m, r).map(([c, v]) => [`${tipoDi(r.conto)}@${DOVE[livello](c)}`, v]) : [[LIVELLI[livello](r.conto), peso(r)]]);
+
 /** Scelte del campo «Periodo». «oggi» c'è solo per l'anno in corso: confronta la stessa parte di due anni. */
 export function sceltePeriodoGrafici(anno, oggi) {
   return [
@@ -52,13 +79,21 @@ export function totaliPeriodo(movimenti, p) {
 
 /**
  * Un importo per ogni mese del periodo. cosa: "E" tutte le entrate, "U" tutte le uscite,
- * oppure l'inizio di un codice: gruppo ("U08"), voce del Rendiconto ("U08-01") o singola voce ("U08-01-01").
+ * l'inizio di un codice: gruppo ("U08"), voce del Rendiconto ("U08-01") o singola voce ("U08-01-01"); oppure cassa e banche (vedi DOVE).
  */
 export function perMese(movimenti, p, cosa) {
   const mesi = mesiDel(p), valori = mesi.map(() => 0);
+  const mette = (m, v) => { valori[Number(m.data.slice(5, 7)) - mesi[0]] += v; };
+  if (cosa[1] === "@") {
+    const livello = cosa.endsWith("@banche") ? "casseBanche" : "casse";
+    for (const m of nelPeriodo(movimenti, p)) for (const r of m.righe) {
+      if (tipoDi(r.conto) === cosa[0]) for (const [k, v] of parti(m, r, livello)) if (k === cosa) mette(m, v);
+    }
+    return valori;
+  }
   const vale = cosa === "E" || cosa === "U" ? (c) => tipoDi(c) === cosa : (c) => c === cosa || c.startsWith(`${cosa}-`);
   for (const m of nelPeriodo(movimenti, p)) {
-    for (const r of m.righe) if (vale(r.conto)) valori[Number(m.data.slice(5, 7)) - mesi[0]] += peso(r);
+    for (const r of m.righe) if (vale(r.conto)) mette(m, peso(r));
   }
   return valori;
 }
@@ -66,7 +101,7 @@ export function perMese(movimenti, p, cosa) {
 const LIVELLI = { singole: (c) => c, voci: voceDi, gruppi: gruppoDi };
 
 /**
- * Le stesse voci in due periodi. tipo "E" o "U"; livello "singole" | "voci" | "gruppi"; prima può essere null (nessun confronto).
+ * Le stesse voci in due periodi. tipo "E" o "U"; livello "singole" | "voci" | "gruppi", o "casseBanche" (cassa e tutte le banche insieme) | "casse" (una per una); prima può essere null (nessun confronto).
  * ordine "importo": dalle più grandi; "differenza": da quelle cambiate di più.
  * Restituisce [{ codice, ora, prima, differenza }].
  */
@@ -75,9 +110,10 @@ export function confrontoVoci(movimenti, { tipo, livello = "singole", ora, prima
   const somma = (p, campo) => {
     for (const m of nelPeriodo(movimenti, p)) for (const r of m.righe) {
       if (tipoDi(r.conto) !== tipo) continue;
-      const k = LIVELLI[livello](r.conto);
-      if (!voci.has(k)) voci.set(k, { codice: k, ora: 0, prima: 0 });
-      voci.get(k)[campo] += peso(r);
+      for (const [k, v] of parti(m, r, livello)) {
+        if (!voci.has(k)) voci.set(k, { codice: k, ora: 0, prima: 0 });
+        voci.get(k)[campo] += v;
+      }
     }
   };
   somma(ora, "ora");

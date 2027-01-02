@@ -8,6 +8,10 @@ Copre la parte "Amministrazione" di UNIO e prepara i dati per il Rendiconto Parr
 
 ## Novità
 
+**0.21.1 – Grafici: cassa e banche**
+- Nel confronto, in «Mostra», entrate e uscite si possono dividere fra cassa e banche: «in tutto» (cassa / tutte le banche) o «una per una»; con una banca sola la scelta è unica. Anche mese per mese («Che cosa guardare»).
+- Conta il conto da cui passano i soldi; gli spostamenti non contano. Se un movimento usa più casse, l'importo si divide in proporzione; senza cassa né banca sta in una riga a parte. I totali restano quelli di Inizio.
+
 **0.21.0 – Grafici**
 - Nuova pagina **Grafici** (tra Ricerche e Scadenzario), per l'anno scelto in alto: periodo (da gennaio a oggi, anno intero, trimestri) e anno di confronto. Con l'anno in corso si confronta la stessa parte dei due anni.
 - Le stesse voci nei due anni (singole voci, voci o gruppi del Rendiconto; per importo o per differenza); una voce mese per mese; entrate e uscite per mese; soldi in cassa e banche a fine mese; totali per sigla; un anno dopo l'altro. Ogni grafico ha la sua tabella; la pagina si stampa.

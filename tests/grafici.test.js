@@ -73,6 +73,26 @@ test("grafici: mesi di una voce, soldi a fine mese, anni e sigle", () => {
   uguale(perSigla(M, ANNO(2025)), []);
 });
 
+test("grafici: entrate e uscite divise fra cassa e banche", () => {
+  const PAYPAL = "A02-01-03", r = (conto, dare, avere) => ({ conto, dare, avere });
+  const piu = [...M,
+    m("2026-06-01", "uscita", { importo: 3000, voce: GAS, cassa: PAYPAL }),
+    { id: "x1", data: "2026-06-02", tipo: "pd", righe: [r(LUCE, 10001, 0), r(CASSA, 0, 5000), r(BANCA, 0, 5001)] },      // pagata metà e metà
+    { id: "x2", data: "2026-06-03", tipo: "pd", righe: [r(GAS, 200, 0), r(CASSA, 10000, 0), r(BANCA, 0, 10200)] },       // prelievo con commissione: è della banca
+    { id: "x3", data: "2026-06-04", tipo: "pd", righe: [r(GAS, 700, 0), r("P02-01-01", 0, 700)] },                        // non passa da nessuna cassa
+    { id: "x4", data: "2026-06-05", tipo: "pd", righe: [r(TETTO, 100, 0), r(CASSA, 0, 33), r(BANCA, 0, 33), r(PAYPAL, 0, 34)] }];
+  const ora = ANNO(2026), prima = ANNO(2025), di = (tipo, livello) => confrontoVoci(piu, { tipo, livello, ora, prima }).map((v) => [v.codice, v.ora, v.prima]);
+  uguale(di("U", "casse"), [["U@A02-01-02", 8500 + 100000 + 5001 + 200 + 33, 19000], ["U@A02-01-01", 5033, 0], ["U@A02-01-03", 3034, 0], ["U@", 700, 0]]);
+  uguale(di("U", "casseBanche"), [["U@banche", 113734 + 3034, 19000], ["U@A02-01-01", 5033, 0], ["U@", 700, 0]]);
+  uguale(di("E", "casse"), [["E@A02-01-01", 40000, 50000]], "spostamenti, aperture e collette da versare non contano");
+  for (const a of [2025, 2026]) for (const tipo of ["E", "U"]) for (const livello of ["casse", "casseBanche"]) {
+    const t = totaliPeriodo(piu, ANNO(a)), v = confrontoVoci(piu, { tipo, livello, ora: ANNO(a) });
+    uguale(v.reduce((s, x) => s + x.ora, 0), tipo === "E" ? t.entrate : t.uscite, `somma ${livello} ${tipo} ${a}`);
+    for (const x of v) uguale(perMese(piu, ANNO(a), x.codice).reduce((s, y) => s + y, 0), x.ora, `mesi ${x.codice} ${a}`);
+  }
+  uguale(perMese(piu, ora, "U@banche").slice(0, 6), [0, 8500, 0, 100000, 0, 8268]);
+});
+
 test("grafici: scala con cifre tonde", () => {
   uguale(scala([0, 73000, 41000]), { min: 0, max: 80000, tacche: [0, 20000, 40000, 60000, 80000] });
   uguale(scala([-20500, 79500]), { min: -50000, max: 100000, tacche: [-50000, 0, 50000, 100000] });
